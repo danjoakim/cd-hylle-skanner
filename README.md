@@ -6,7 +6,7 @@ Systemet bruker en visuell AI-modell til å identifisere artister, albumtitler o
 
 ---
 
-## 🛠 Arkitektur & Komponenter
+## Arkitektur & Komponenter
 
 Applikasjonen er delt i to uavhengige moduler:
 
@@ -21,7 +21,7 @@ Applikasjonen er delt i to uavhengige moduler:
 
 ---
 
-## 📈 Status, Erfaringer & Kjente Avvik
+## Status, Erfaringer & Kjente Avvik
 
 Under de første testkjøringene har arkitekturen bevist ekstremt sterke evner til visuell deduksjon, men også avdekket klassiske barndomssykdommer for en tidlig versjon:
 
@@ -31,9 +31,9 @@ Under de første testkjøringene har arkitekturen bevist ekstremt sterke evner t
 
 ---
 
-## 🚀 Veien Videre (Fredagstesten)
+## Veien Videre (Fredagstesten)
 
-Neste milesteol er en **reell live-test i felten** på bruktbutikken. For å slippe avhengighet av lokal maskinvare hjemme, er planen videre:
+Neste milepæl er en **reell live-test i felten**. For å slippe avhengighet av lokal maskinvare hjemme, er planen videre:
 
 1. **Sky-migrering:** Klargjøre Python-backenden for ekstern hosting ved å konfigurere `requirements.txt` og `Procfile`.
 2. **Deploy:** Rulle ut backenden på en webtjener (Render) for 100 % global tilgjengelighet over 4G/5G.
