@@ -1,4 +1,4 @@
-# CD-Hylle-Skanner 💿👁️
+# CD-Hylle-Skanner
 
 Et Python-basert verktøy for å skanne og arkivere fysiske CD-samlinger basert på bilder av platerygger.
 
