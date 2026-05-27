@@ -1,0 +1,116 @@
+[
+    {
+        "nr": 1,
+        "artist": "Tom McRae",
+        "album": "Ukjent",
+        "kommentar": "Svart rygg med hvit tekst. Albumtittelen er kuttet av på toppen av bildet."
+    },
+    {
+        "nr": 2,
+        "artist": "U2",
+        "album": "HOW TO DISMANTLE AN ATOMIC BOMB",
+        "kommentar": "Svart rygg med hvit og rosa/rød tekst. Island Records logo er synlig."
+    },
+    {
+        "nr": 3,
+        "artist": "Crash Test Dummies",
+        "album": "God Shuffled His Feet",
+        "kommentar": "Lyseblå rygg med hvit tekst. Arista logo er synlig."
+    },
+    {
+        "nr": 4,
+        "artist": "Bryan Adams",
+        "album": "Reckless",
+        "kommentar": "Svart rygg med hvit tekst. A&M logo er synlig."
+    },
+    {
+        "nr": 5,
+        "artist": "John Fogerty",
+        "album": "Blue Moon Swamp",
+        "kommentar": "Svart rygg med gul tekst. Warner Bros. logo er synlig."
+    },
+    {
+        "nr": 6,
+        "artist": "Silje Nergaard",
+        "album": "port of call",
+        "kommentar": "Lyseblå rygg med håndskrevet tekst."
+    },
+    {
+        "nr": 7,
+        "artist": "U2",
+        "album": "The Best Of 1990-2000",
+        "kommentar": "Grå/hvit rygg med svart tekst."
+    },
+    {
+        "nr": 8,
+        "artist": "The Verve",
+        "album": "Urban Hymns",
+        "kommentar": "Svart rygg med hvit tekst, rotert 90 grader."
+    },
+    {
+        "nr": 9,
+        "artist": "The Offspring",
+        "album": "Americana",
+        "kommentar": "Blå rygg med hvit tekst. Columbia logo er synlig."
+    },
+    {
+        "nr": 10,
+        "artist": "Savoy",
+        "album": "Mountains of Time",
+        "kommentar": "Hvit rygg med svart tekst."
+    },
+    {
+        "nr": 11,
+        "artist": "Dire Straits",
+        "album": "Money For Nothing",
+        "kommentar": "Svart rygg med grønn tekst. Vertigo logo er synlig."
+    },
+    {
+        "nr": 12,
+        "artist": "Eagles",
+        "album": "Hell Freezes Over",
+        "kommentar": "Beige/grå rygg med svart tekst. Geffen logo er synlig."
+    },
+    {
+        "nr": 13,
+        "artist": "Crash Test Dummies",
+        "album": "God Shuffled His Feet",
+        "kommentar": "Lyseblå rygg med hvit tekst. Arista logo. Ser ut som en duplikat av #3."
+    },
+    {
+        "nr": 14,
+        "artist": "Janove Ottesen",
+        "album": "Francis' Lonely Nights",
+        "kommentar": "Hvit rygg med slitt, svart tekst."
+    },
+    {
+        "nr": 15,
+        "artist": "R.E.M.",
+        "album": "In Time The Best Of R.E.M. 1998-2003",
+        "kommentar": "Svart rygg med hvit tekst. Warner Bros. logo er synlig."
+    },
+    {
+        "nr": 16,
+        "artist": "Ukjent",
+        "album": "Ukjent rygg #16 - Tynn, mørk rygg",
+        "kommentar": "En veldig tynn, mørk rygg klemt mellom to andre CDer. Ingen tekst er leselig."
+    },
+    {
+        "nr": 17,
+        "artist": "Dire Straits & Mark Knopfler",
+        "album": "The Best Of",
+        "kommentar": "Blå rygg med hvit og gul tekst. Mercury Records logo. Albumtittel er ikke spesifisert på ryggen."
+    },
+    {
+        "nr": 18,
+        "artist": "Ukjent",
+        "album": "Ukjent rygg #18 - Pappcover med tegning",
+        "kommentar": "Dette ser ut til å være et digipak/pappcover. Ingen tekst er synlig på selve ryggen."
+    },
+    {
+        "nr": 19,
+        "artist": "Ukjent",
+        "album": "Ukjent rygg #19 - Hvit med rød stripe",
+        "kommentar": "Helt til høyre, ved siden av en bok. Ingen tekst er synlig."
+    }
+]

@@ -1,0 +1,38 @@
+/Users/danjoakim/Documents/CD-skanner/.venv/lib/python3.9/site-packages/google/auth/__init__.py:54: FutureWarning: You are using a Python version 3.9 past its end of life. Google will update google-auth with critical bug fixes on a best-effort basis, but not with any other fixes or features. Please upgrade your Python version, and then update google-auth.
+  warnings.warn(eol_message.format("3.9"), FutureWarning)
+/Users/danjoakim/Documents/CD-skanner/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/danjoakim/Documents/CD-skanner/.venv/lib/python3.9/site-packages/google/oauth2/__init__.py:40: FutureWarning: You are using a Python version 3.9 past its end of life. Google will update google-auth with critical bug fixes on a best-effort basis, but not with any other fixes or features. Please upgrade your Python version, and then update google-auth.
+  warnings.warn(eol_message.format("3.9"), FutureWarning)
+Analyserer hylletest.jpeg med gemini-1.5-pro …
+Merk: gemini-1.5-pro finnes ikke lenger på API-et. Bruker gemini-2.5-pro i stedet.
+Modell i bruk: gemini-2.5-pro
+
+========================================================================
+GEMINI VISION – hylletest.jpeg
+========================================================================
+Plate  1: Tom McRae – Ukjent  (Svart rygg med hvit tekst. Albumtittelen er kuttet av på toppen av bildet.)
+Plate  2: U2 – HOW TO DISMANTLE AN ATOMIC BOMB  (Svart rygg med hvit og rosa/rød tekst. Island Records logo er synlig.)
+Plate  3: Crash Test Dummies – God Shuffled His Feet  (Lyseblå rygg med hvit tekst. Arista logo er synlig.)
+Plate  4: Bryan Adams – Reckless  (Svart rygg med hvit tekst. A&M logo er synlig.)
+Plate  5: John Fogerty – Blue Moon Swamp  (Svart rygg med gul tekst. Warner Bros. logo er synlig.)
+Plate  6: Silje Nergaard – port of call  (Lyseblå rygg med håndskrevet tekst.)
+Plate  7: U2 – The Best Of 1990-2000  (Grå/hvit rygg med svart tekst.)
+Plate  8: The Verve – Urban Hymns  (Svart rygg med hvit tekst, rotert 90 grader.)
+Plate  9: The Offspring – Americana  (Blå rygg med hvit tekst. Columbia logo er synlig.)
+Plate 10: Savoy – Mountains of Time  (Hvit rygg med svart tekst.)
+Plate 11: Dire Straits – Money For Nothing  (Svart rygg med grønn tekst. Vertigo logo er synlig.)
+Plate 12: Eagles – Hell Freezes Over  (Beige/grå rygg med svart tekst. Geffen logo er synlig.)
+Plate 13: Crash Test Dummies – God Shuffled His Feet  (Lyseblå rygg med hvit tekst. Arista logo. Ser ut som en duplikat av #3.)
+Plate 14: Janove Ottesen – Francis' Lonely Nights  (Hvit rygg med slitt, svart tekst.)
+Plate 15: R.E.M. – In Time The Best Of R.E.M. 1998-2003  (Svart rygg med hvit tekst. Warner Bros. logo er synlig.)
+Plate 16: Ukjent – Ukjent rygg #16 - Tynn, mørk rygg  (En veldig tynn, mørk rygg klemt mellom to andre CDer. Ingen tekst er leselig.)
+Plate 17: Dire Straits & Mark Knopfler – The Best Of  (Blå rygg med hvit og gul tekst. Mercury Records logo. Albumtittel er ikke spesifisert på ryggen.)
+Plate 18: Ukjent – Ukjent rygg #18 - Pappcover med tegning  (Dette ser ut til å være et digipak/pappcover. Ingen tekst er synlig på selve ryggen.)
+Plate 19: Ukjent – Ukjent rygg #19 - Hvit med rød stripe  (Helt til høyre, ved siden av en bok. Ingen tekst er synlig.)
+
+------------------------------------------------------------------------
+OPPSUMMERING: 19 fysiske rygger identifisert på bildet
+OPPSUMMERING: 15 med tydelig artist/album, 4 ukjent/delvis
+
+Resultat lagret: /Users/danjoakim/Documents/CD-skanner/skann_resultat.json
