@@ -8,6 +8,8 @@ struct BildeJobb: Identifiable {
         case venter
         case analyserer
         case ferdig(rygger: Int, uleselige: Int, lest: Int)
+        /// Bildet hadde strekkode(r) som ble funnet på Discogs. Bildemodellen ble ikke brukt.
+        case strekkode(antall: Int)
         case feilet(String)
     }
 
@@ -30,6 +32,7 @@ final class Skanner {
     private var analyseko: [UUID] = []
     private var analyserer = false
     private var soker = false
+    private var discogs: DiscogsKlient?
 
     private let fil: URL = {
         let mappe = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -81,6 +84,15 @@ final class Skanner {
             guard let data = bildedata[id] else { continue }
             oppdaterBilde(id) { $0.tilstand = .analyserer }
 
+            // Strekkode først: gir nøyaktig utgave, er gratis og trenger ingen bildemodell.
+            let antallFraKode = await slaOppStrekkoder(i: data)
+            if antallFraKode > 0 {
+                bildedata[id] = nil
+                oppdaterBilde(id) { $0.tilstand = .strekkode(antall: antallFraKode) }
+                lagre()
+                continue
+            }
+
             do {
                 let klient = try innstillinger.lagBildeklient()
                 let instruks = Skanneprompt.instruks(for: innstillinger.formatvalg)
@@ -98,6 +110,59 @@ final class Skanner {
             startDiscogs()
         }
         analyserer = false
+    }
+
+    // MARK: - Strekkoder
+
+    /// Leser strekkoder i bildet og slår dem opp på Discogs. Returnerer antall plater som ble funnet.
+    private func slaOppStrekkoder(i jpeg: Data) async -> Int {
+        guard innstillinger.harDiscogs else { return 0 }
+        let koder = await Strekkodeleser.finnKoder(i: jpeg)
+        guard !koder.isEmpty else { return 0 }
+
+        let klient = discogsKlient()
+        var antall = 0
+        for kode in koder {
+            guard let resultat = try? await klient.finnStrekkode(kode, format: innstillinger.formatvalg.discogsFormat) else {
+                continue
+            }
+            let pris = try? await klient.pris(releaseId: resultat.treff.releaseId)
+            leggTilStrekkodefunn(resultat, kode: kode, pris: pris)
+            antall += 1
+        }
+        return antall
+    }
+
+    private func leggTilStrekkodefunn(_ resultat: Strekkodetreff, kode: String, pris: Pris?) {
+        let treff = resultat.treff
+        let format = treff.format.first
+
+        // Samme utgave allerede i listen: tell den bare én gang til.
+        if let i = funn.firstIndex(where: { $0.treff?.releaseId == treff.releaseId }) {
+            funn[i].antallGangerSett += 1
+            funn[i].strekkode = kode
+            funn[i].utgaverMedKoden = resultat.antallUtgaver
+            return
+        }
+
+        // Platen er allerede funnet i hylla uten kode: gi den nøyaktig utgave.
+        if let i = funn.firstIndex(where: { $0.strekkode == nil && erSamme($0, artist: treff.artist, album: treff.album, format: format ?? "") }) {
+            funn[i].treff = treff
+            funn[i].status = .funnet
+            funn[i].pris = pris
+            funn[i].strekkode = kode
+            funn[i].utgaverMedKoden = resultat.antallUtgaver
+            funn[i].lestFormat = format ?? funn[i].lestFormat
+            return
+        }
+
+        var nytt = Funn(lestArtist: treff.artist, lestAlbum: treff.album, sikkerhet: "høy", merknad: "", lestFormat: format)
+        nytt.status = .funnet
+        nytt.treff = treff
+        nytt.pris = pris
+        nytt.strekkode = kode
+        nytt.utgaverMedKoden = resultat.antallUtgaver
+        funn.append(nytt)
     }
 
     // MARK: - Sammenslåing
@@ -172,6 +237,7 @@ final class Skanner {
 
     /// Kalles når innstillingene er lagret, f.eks. etter at Discogs-token er lagt inn.
     func innstillingerEndret() {
+        discogs = nil
         for i in funn.indices where funn[i].status == .ingenToken || funn[i].status == .feil {
             funn[i].status = .venter
         }
@@ -190,7 +256,7 @@ final class Skanner {
         }
 
         soker = true
-        let klient = DiscogsKlient(token: innstillinger.discogsToken, valuta: innstillinger.valuta)
+        let klient = discogsKlient()
         Task { await kjorDiscogs(klient) }
     }
 
@@ -290,6 +356,14 @@ final class Skanner {
     }
 
     // MARK: - Hjelpere
+
+    /// Én felles klient, så strekkodeoppslag og vanlige søk deler samme kø mot Discogs.
+    private func discogsKlient() -> DiscogsKlient {
+        if let discogs { return discogs }
+        let ny = DiscogsKlient(token: innstillinger.discogsToken, valuta: innstillinger.valuta)
+        discogs = ny
+        return ny
+    }
 
     private func oppdaterBilde(_ id: UUID, _ endring: (inout BildeJobb) -> Void) {
         guard let i = bilder.firstIndex(where: { $0.id == id }) else { return }

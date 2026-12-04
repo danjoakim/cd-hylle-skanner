@@ -49,6 +49,14 @@ struct FunnDetaljVisning: View {
                             LabeledContent("Til salgs nå", value: "\(antall)")
                         }
                     }
+                    if let kode = funn.strekkode {
+                        LabeledContent("Strekkode", value: kode)
+                        if let antall = funn.utgaverMedKoden, antall > 1 {
+                            Text("\(antall) utgaver på Discogs har samme strekkode. Sjekk katalognummeret på plata mot Discogs.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     if let side = treff.side {
                         Link(destination: side) {
                             Label("Åpne på Discogs", systemImage: "safari")
@@ -62,20 +70,22 @@ struct FunnDetaljVisning: View {
                 }
             }
 
-            Section("Lest fra ryggen") {
-                LabeledContent("Artist", value: funn.lestArtist.isEmpty ? "–" : funn.lestArtist)
-                LabeledContent("Album", value: funn.lestAlbum.isEmpty ? "–" : funn.lestAlbum)
-                if let format = funn.lestFormat {
-                    LabeledContent("Format", value: format)
-                }
-                LabeledContent("Sikkerhet", value: funn.sikkerhet)
-                if funn.antallGangerSett > 1 {
-                    LabeledContent("Sett", value: "\(funn.antallGangerSett) ganger")
-                }
-                if !funn.merknad.isEmpty {
-                    Text(funn.merknad)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+            if funn.strekkode == nil {
+                Section("Lest fra ryggen") {
+                    LabeledContent("Artist", value: funn.lestArtist.isEmpty ? "–" : funn.lestArtist)
+                    LabeledContent("Album", value: funn.lestAlbum.isEmpty ? "–" : funn.lestAlbum)
+                    if let format = funn.lestFormat {
+                        LabeledContent("Format", value: format)
+                    }
+                    LabeledContent("Sikkerhet", value: funn.sikkerhet)
+                    if funn.antallGangerSett > 1 {
+                        LabeledContent("Sett", value: "\(funn.antallGangerSett) ganger")
+                    }
+                    if !funn.merknad.isEmpty {
+                        Text(funn.merknad)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
 

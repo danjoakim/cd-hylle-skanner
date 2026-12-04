@@ -168,6 +168,10 @@ struct Funn: Identifiable, Codable, Hashable {
     var treff: DiscogsTreff?
     var korrigertArtist: String?
     var pris: Pris?
+    /// Satt når utgaven er funnet via strekkoden bak på omslaget.
+    var strekkode: String?
+    /// Hvor mange Discogs-utgaver som deler strekkoden (som regel 1).
+    var utgaverMedKoden: Int?
 
     var artist: String { treff?.artist ?? korrigertArtist ?? lestArtist }
     var album: String { treff?.album ?? lestAlbum }

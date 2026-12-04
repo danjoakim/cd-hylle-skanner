@@ -11,12 +11,19 @@ enum DiscogsFeil: LocalizedError {
     }
 }
 
+/// Treff på en strekkode. Flere utgaver kan dele samme kode.
+struct Strekkodetreff {
+    let treff: DiscogsTreff
+    let antallUtgaver: Int
+}
+
 /// Discogs-oppslag. Discogs tillater 60 autentiserte kall i minuttet,
 /// så klienten venter litt over ett sekund mellom hvert kall.
 actor DiscogsKlient {
     private let token: String
     private let valuta: String
-    private var sisteKall = Date.distantPast
+    /// Når neste kall tidligst kan gå. Settes før ventingen, så samtidige kall får hver sin plass i køen.
+    private var nesteLedige = Date.distantPast
     private let minsteIntervall: TimeInterval = 1.1
 
     init(token: String, valuta: String) {
@@ -58,6 +65,32 @@ actor DiscogsKlient {
             if let rangert, rangert.1 >= 0.6 {
                 return rangert.0
             }
+        }
+        return nil
+    }
+
+    /// Slår opp en strekkode (EAN/UPC). Gir nøyaktig utgave, ikke bare riktig album.
+    /// UPC-A leses som EAN-13 med 0 foran, så den prøves også uten nullen.
+    func finnStrekkode(_ kode: String, format: String?) async throws -> Strekkodetreff? {
+        var varianter = [kode]
+        if kode.count == 13, kode.hasPrefix("0") {
+            varianter.append(String(kode.dropFirst()))
+        }
+
+        for variant in varianter {
+            let data = try await hent("/database/search", [
+                URLQueryItem(name: "type", value: "release"),
+                URLQueryItem(name: "barcode", value: variant),
+                URLQueryItem(name: "per_page", value: "25"),
+            ])
+            let resultater = (try? JSONDecoder().decode(Sokesvar.self, from: data))?.results ?? []
+            let kandidater = resultater.compactMap(DiscogsTreff.init(sokeresultat:))
+            guard let forste = kandidater.first else { continue }
+
+            let iRiktigFormat = format.flatMap { onsket in
+                kandidater.first { k in k.format.contains { $0.caseInsensitiveCompare(onsket) == .orderedSame } }
+            }
+            return Strekkodetreff(treff: iRiktigFormat ?? forste, antallUtgaver: kandidater.count)
         }
         return nil
     }
@@ -112,11 +145,12 @@ actor DiscogsKlient {
     }
 
     private func hent(_ sti: String, _ sporring: [URLQueryItem], forsok: Int = 0) async throws -> Data {
-        let vent = minsteIntervall - Date().timeIntervalSince(sisteKall)
+        let start = max(Date(), nesteLedige)
+        nesteLedige = start.addingTimeInterval(minsteIntervall)
+        let vent = start.timeIntervalSinceNow
         if vent > 0 {
             try await Task.sleep(nanoseconds: UInt64(vent * 1_000_000_000))
         }
-        sisteKall = Date()
 
         var komponenter = URLComponents(string: "https://api.discogs.com\(sti)")!
         komponenter.queryItems = sporring

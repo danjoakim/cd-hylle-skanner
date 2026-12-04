@@ -9,7 +9,8 @@ Ta bilde av CD-ryggene, enten de står i en hylle, ligger i en kasse eller i en 
 ```
 bilde(r) fra kamera eller bilderull
   → skaleres ned til maks 2560 px
-  → bildemodell (Gemini eller Mistral) leser ryggene → JSON
+  → strekkode i bildet? → Discogs-oppslag på koden (nøyaktig utgave), ferdig
+  → ellers: bildemodell (Gemini eller Mistral) leser ryggene → JSON
   → funn fra alle bilder i økten slås sammen
   → Discogs: riktig navn, år, omslag, laveste pris (CD-utgaver foretrekkes)
   → liste, med ønsketreff øverst
@@ -17,6 +18,7 @@ bilde(r) fra kamera eller bilderull
 
 - **Ingen server.** Appen snakker direkte med bildemodellen og Discogs, så den virker i butikken over mobilnett.
 - **Gjenskinn.** Bildemodellen oppgir hvor mange rygger den ikke kunne lese. Appen ber deg da ta et bilde til fra en annen vinkel. Funnene slås sammen, og duplikater fjernes (også via Discogs-ID).
+- **Strekkode.** Ta bilde av baksiden av én plate, så leser telefonen strekkoden lokalt og finner nøyaktig riktig utgave på Discogs, med riktig pris. Bildemodellen brukes ikke for det bildet.
 - **Discogs som fasit.** En lesning som ikke finnes på Discogs, markeres som «ikke funnet». Det er ofte et tegn på at modellen har lest feil.
 - **Nøkler** legges inn i appen og lagres i iOS-nøkkelringen. De ligger aldri i koden.
 - **Ingen eksterne pakker.** Bare SwiftUI og Apples egne rammeverk.

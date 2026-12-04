@@ -262,7 +262,7 @@ private struct BildeMiniatyr: View {
         case .venter, .analyserer:
             Color.black.opacity(0.35)
             ProgressView().tint(.white)
-        case .ferdig:
+        case .ferdig, .strekkode:
             EmptyView()
         case .feilet:
             Color.black.opacity(0.45)
@@ -277,6 +277,7 @@ private struct BildeMiniatyr: View {
         case .venter: return "I kø"
         case .analyserer: return "Leser …"
         case .ferdig(let rygger, _, let lest): return "\(lest) av \(rygger)"
+        case .strekkode(let antall): return antall == 1 ? "Strekkode" : "\(antall) koder"
         case .feilet: return "Feilet"
         }
     }
@@ -332,6 +333,10 @@ struct FunnRad: View {
                 ProgressView().controlSize(.mini)
                 Text("Sjekker Discogs")
             case .funnet:
+                if funn.strekkode != nil {
+                    Image(systemName: "barcode")
+                        .accessibilityLabel("Funnet via strekkode")
+                }
                 Text([funn.treff?.aar, funn.pris?.tekst].compactMap { $0 }.joined(separator: " · "))
             case .bareArtist:
                 Text("Bare artisten kunne leses")
@@ -360,7 +365,7 @@ private struct Tomtilstand: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Ta bilde av ryggene", systemImage: "camera.viewfinder")
                 .font(.headline)
-            Text("Hylle, kasse eller bunke spiller ingen rolle, så lenge ryggene er synlige. Ta gjerne flere bilder fra litt ulike vinkler. Da blir gjenskinn mindre et problem, og funnene slås sammen automatisk. Et bilde av ett omslag fungerer også.")
+            Text("Hylle, kasse eller bunke spiller ingen rolle, så lenge ryggene er synlige. Ta gjerne flere bilder fra litt ulike vinkler. Da blir gjenskinn mindre et problem, og funnene slås sammen automatisk. Et bilde av ett omslag fungerer også. Tar du bilde av baksiden, finner strekkoden nøyaktig riktig utgave.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
