@@ -1,0 +1,41 @@
+# Bygger CD-skanner og sender den til TestFlight. Kjøres for hånd (Actions -> testflight -> Run workflow).
+# Samme oppsett som Prek!: trenger hemmelighetene ASC_KEY_ID, ASC_ISSUER_ID og ASC_KEY_P8 (App Store Connect API-nøkkel,
+# rolle App Manager) under Settings -> Secrets and variables -> Actions i DETTE repoet. Se README («TestFlight»).
+# Byggnummeret er kjøringens nummer, så hver opplasting er nyere enn den forrige.
+name: testflight
+on: workflow_dispatch
+jobs:
+  testflight:
+    runs-on: macos-latest
+    env:
+      NO_COLOR: "1"
+      TEAM: TEXEV54M7D
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode-versjon
+        run: xcodebuild -version
+      - name: Versjon
+        run: |
+          sed -i '' 's/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = 0.1.${{ github.run_number }};/; s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/' ios/CDSkanner.xcodeproj/project.pbxproj
+          grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" ios/CDSkanner.xcodeproj/project.pbxproj
+      - name: Arkiver og last opp
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          source tools/ci/ci-step.sh
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do test -n "${!v}" || { echo "::error title=mangler hemmelighet::$v er ikke satt (Settings, Secrets and variables, Actions)"; exit 1; }; done
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY="$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          AUTH="-authenticationKeyPath $KEY -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          # Fjern gamle utviklersertifikater som tidligere kjøringer har laget (Apple tillater bare noen få). Stopper aldri bygget.
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q pyjwt cryptography || true
+          "$RUNNER_TEMP/v/bin/python" tools/ci/revoke-old-certs.py "$KEY" || echo "::warning title=sertifikater::oppryddingen feilet (bygget fortsetter)"
+          step arkiver xcodebuild -project ios/CDSkanner.xcodeproj -scheme CDSkanner -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/CDSkanner.xcarchive" \
+            -allowProvisioningUpdates $AUTH DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic archive
+          step last-opp xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/CDSkanner.xcarchive" \
+            -exportOptionsPlist tools/ci/ExportOptions.plist -allowProvisioningUpdates $AUTH

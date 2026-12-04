@@ -38,6 +38,17 @@ Krever Xcode 16 eller nyere og iOS 17 eller nyere på telefonen.
    - **Gemini-nøkkel** fra [Google AI Studio](https://aistudio.google.com/apikey), *eller* **Mistral-nøkkel** fra [Mistral](https://console.mistral.ai/api-keys)
    - **Discogs-token** fra [discogs.com/settings/developers](https://www.discogs.com/settings/developers)
 
+## Bygg i GitHub
+
+- **`bygg`** kompilerer appen ved hver push som endrer `ios/`. Den trenger ingen nøkler. Kompileringsfeil vises som røde linjer på siden for kjøringen under *Actions*.
+- **`testflight`** bygger, signerer og sender appen til TestFlight, akkurat som Prek!. Kjøres for hånd: *Actions → testflight → Run workflow*.
+
+Første gang for TestFlight:
+1. Legg inn de samme tre hemmelighetene som i Prek!-repoet, under *Settings → Secrets and variables → Actions* i dette repoet: `ASC_KEY_ID`, `ASC_ISSUER_ID` og `ASC_KEY_P8`. Hemmeligheter deles ikke mellom repoer.
+2. Registrer bundle-ID-en `no.olavesen.cdskanner` på [developer.apple.com](https://developer.apple.com/account/resources/identifiers/list) (*Identifiers → +*).
+3. Opprett appen i [App Store Connect](https://appstoreconnect.apple.com/apps) (*+ → New App*), med den bundle-ID-en. Navnet må være unikt i App Store, så velg et som er ledig.
+4. Kjør `testflight`. Bygget dukker opp i TestFlight-appen på telefonen etter noen minutter.
+
 ## Hvilken bildemodell er best?
 
 Det må testes på ekte bilder. `tools/sammenlign_modeller.py` kjører Gemini og Mistral på de samme bildene, med samme instruks som appen (`ios/CDSkanner/skanneprompt.txt`). Den teller også hvor mange funn som bekreftes på Discogs:

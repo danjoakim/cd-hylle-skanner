@@ -1,0 +1,33 @@
+# Kompilerer iPhone-appen ved hver push som endrer den. Trenger ingen nøkler eller signering.
+# Kompileringsfeil vises som røde linjer (annotations) på siden for kjøringen.
+name: bygg
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/bygg.yml"
+  workflow_dispatch:
+jobs:
+  bygg:
+    runs-on: macos-latest
+    env:
+      NO_COLOR: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode-versjon
+        run: xcodebuild -version
+      - name: Kompiler
+        run: |
+          status=0
+          xcodebuild -project ios/CDSkanner.xcodeproj -scheme CDSkanner -configuration Debug \
+            -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/bygg.log" 2>&1 || status=$?
+          grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" "$RUNNER_TEMP/bygg.log" | sort -u | tail -80 || true
+          tail -n 15 "$RUNNER_TEMP/bygg.log"
+          # Hver kompileringsfeil som egen annotation, så de kan leses uten hele loggen.
+          grep -E "^/.*: error: " "$RUNNER_TEMP/bygg.log" | sort -u | head -40 | while IFS= read -r linje; do
+            fil=$(echo "$linje" | cut -d: -f1 | sed "s|^$GITHUB_WORKSPACE/||")
+            nr=$(echo "$linje" | cut -d: -f2)
+            melding=$(echo "$linje" | cut -d: -f5- | sed 's/%/%25/g')
+            echo "::error file=$fil,line=$nr::$melding"
+          done
+          exit $status
