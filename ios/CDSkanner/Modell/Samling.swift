@@ -103,7 +103,7 @@ final class Samling {
     var antall: Int { plater.count }
     var erTom: Bool { plater.isEmpty }
 
-    static func tekstnokkel(artist: String, album: String) -> String {
+    nonisolated static func tekstnokkel(artist: String, album: String) -> String {
         "\(Tekst.normaliser(artist))|\(Tekst.normaliser(album))"
     }
 
