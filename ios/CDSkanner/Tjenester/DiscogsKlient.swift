@@ -186,6 +186,12 @@ actor DiscogsKlient {
         return alle
     }
 
+    /// Sjanger, stil, sporliste og merknader for én utgave.
+    func utgave(_ releaseId: Int) async throws -> Utgavedetaljer {
+        let data = try await hent("/releases/\(releaseId)", [])
+        return try JSONDecoder().decode(Utgavedetaljer.self, from: data)
+    }
+
     /// Legger utgivelsen i samlingen, i mappen «Uncategorized» (1).
     func leggISamling(bruker: String, releaseId: Int) async throws {
         _ = try await hent("/users/\(stikomponent(bruker))/collection/folders/1/releases/\(releaseId)", [], metode: "POST")
@@ -231,6 +237,19 @@ actor DiscogsKlient {
 }
 
 // MARK: - Discogs-JSON
+
+struct Utgavedetaljer: Decodable {
+    struct Spor: Decodable {
+        let position: String?
+        let title: String?
+        let duration: String?
+        let type_: String?
+    }
+    let genres: [String]?
+    let styles: [String]?
+    let tracklist: [Spor]?
+    let notes: String?
+}
 
 struct Samlingselement: Hashable {
     let releaseId: Int

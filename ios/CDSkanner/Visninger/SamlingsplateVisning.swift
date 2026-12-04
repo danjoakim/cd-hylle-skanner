@@ -45,6 +45,10 @@ struct SamlingsplateVisning: View {
                 }
             }
 
+            if let release = plate.releaseId {
+                AlbuminfoSeksjon(releaseId: release, masterId: plate.masterId)
+            }
+
             TerningSeksjon(plate: plate)
 
             Section {

@@ -75,6 +75,10 @@ struct FunnDetaljVisning: View {
                 }
             }
 
+            if let treff = funn.treff {
+                AlbuminfoSeksjon(releaseId: treff.releaseId, masterId: treff.masterId)
+            }
+
             terningseksjon(funn)
 
             if !funn.album.isEmpty {
