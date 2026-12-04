@@ -31,7 +31,6 @@ struct HovedVisning: View {
         }
     }
     @State private var visInnstillinger = false
-    @State private var visOnskeliste = false
     @State private var bekreftNyOkt = false
     @State private var valgteBilder: [PhotosPickerItem] = []
     /// Bilderullen ligger i ⋯-menyen: nyttig for testing hjemme og i simulatoren, men ikke i butikken.
@@ -131,14 +130,6 @@ struct HovedVisning: View {
                 FunnDetaljVisning(id: id)
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        visOnskeliste = true
-                    } label: {
-                        Image(systemName: "star")
-                    }
-                    .accessibilityLabel("Ønskeliste")
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         ShareLink(item: skanner.delbarTekst) {
@@ -198,14 +189,9 @@ struct HovedVisning: View {
             }
             .sheet(isPresented: $visInnstillinger, onDismiss: {
                 skanner.innstillingerEndret()
-                Task { await oppdaterSamling(tving: true) }
             }) {
                 InnstillingerVisning()
             }
-            .sheet(isPresented: $visOnskeliste) {
-                OnskelisteVisning()
-            }
-            .task { await oppdaterSamling(tving: false) }
             .photosPicker(isPresented: $visBildevelger, selection: $valgteBilder, maxSelectionCount: 10, matching: .images)
             .onChange(of: valgteBilder) { _, nye in
                 guard !nye.isEmpty else { return }
@@ -222,18 +208,6 @@ struct HovedVisning: View {
                 }
             }
         }
-    }
-
-    /// Henter Discogs-samlingen ved oppstart (høyst én gang i timen) og etter endrede innstillinger.
-    private func oppdaterSamling(tving: Bool) async {
-        guard innstillinger.harDiscogs else {
-            samling.glem()
-            return
-        }
-        if !tving, let sist = samling.sistOppdatert, Date().timeIntervalSince(sist) < 3600 {
-            return
-        }
-        await samling.oppdater(med: skanner.discogsKlient())
     }
 
     private var handlingsknapper: some View {

@@ -137,10 +137,31 @@ final class Skanner {
     enum Kodestatus: Equatable {
         case soker(String)
         case funnet(UUID)
+        /// Bippet rett inn i samlingen (id-en er platen i samlingen).
+        case iSamlingen(UUID)
         case alleredeSkannet(String)
         case ikkeFunnet(String)
         case ingenToken
         case feil(String)
+    }
+
+    enum Strekkodeoppslag {
+        case funnet(Strekkodetreff)
+        case ikkeFunnet
+        case ingenToken
+        case feil(String)
+    }
+
+    /// Slår opp en strekkode uten å legge den i økten. Brukes når platene bippes inn i samlingen,
+    /// og da gjelder alle formater uansett hva du leter etter i butikken.
+    func slaOppStrekkode(_ kode: String) async -> Strekkodeoppslag {
+        guard innstillinger.harDiscogs else { return .ingenToken }
+        do {
+            guard let resultat = try await discogsKlient().finnStrekkode(kode, format: nil) else { return .ikkeFunnet }
+            return .funnet(resultat)
+        } catch {
+            return .feil(error.localizedDescription)
+        }
     }
 
     /// Slår opp en kode fra live-skanneren. Prisen hentes etterpå, så svaret kommer raskt.
@@ -392,6 +413,11 @@ final class Skanner {
     // MARK: - Hjelpere
 
     /// Én felles klient, så alle Discogs-kall i appen deler samme kø.
+    /// Klienten når nye plater i samlingen også skal til Discogs, ellers nil.
+    func speilklient() -> DiscogsKlient? {
+        innstillinger.harDiscogs && innstillinger.speilTilDiscogs ? discogsKlient() : nil
+    }
+
     func discogsKlient() -> DiscogsKlient {
         if let discogs { return discogs }
         let ny = DiscogsKlient(token: innstillinger.discogsToken, valuta: innstillinger.valuta)

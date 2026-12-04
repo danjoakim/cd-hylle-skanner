@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Full skrivevisning for en anmeldelse, så lang du vil. Lagres mens du skriver.
-struct AnmeldelseVisning: View {
-    let funn: Funn
+struct AnmeldelseVisning<Plate: Vurderbar>: View {
+    let funn: Plate
 
     @Environment(Vurderinger.self) private var vurderinger
     @State private var tekst = ""

@@ -77,8 +77,8 @@ struct FunnDetaljVisning: View {
 
             terningseksjon(funn)
 
-            if let treff = funn.treff, innstillinger.harDiscogs {
-                samlingsseksjon(funn, treff)
+            if !funn.album.isEmpty {
+                samlingsseksjon(funn)
             }
 
             if funn.strekkode == nil {
@@ -162,45 +162,46 @@ struct FunnDetaljVisning: View {
     }
 
     @ViewBuilder
-    private func samlingsseksjon(_ funn: Funn, _ treff: DiscogsTreff) -> some View {
+    private func samlingsseksjon(_ funn: Funn) -> some View {
         Section {
             switch samling.eierstatus(for: funn) {
             case .harUtgaven:
                 Label("Denne utgaven er i samlingen din", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Color.aksent)
             case .harAlbumet:
-                Label("Du har albumet i en annen utgave", systemImage: "exclamationmark.circle.fill")
+                Label("Du har albumet fra før", systemImage: "exclamationmark.circle.fill")
                     .foregroundStyle(Color.aksent)
-                leggISamlingKnapp(treff)
+                leggISamlingKnapp(funn)
             case .nei:
-                leggISamlingKnapp(treff)
+                leggISamlingKnapp(funn)
             }
-            Button {
-                utfor("Lagt i ønskelisten på Discogs") {
-                    try await samling.leggIOnskeliste(treff, med: skanner.discogsKlient())
+            if let treff = funn.treff, innstillinger.harDiscogs {
+                Button {
+                    utfor("Lagt i ønskelisten på Discogs") {
+                        try await samling.leggIOnskeliste(treff, med: skanner.discogsKlient())
+                    }
+                } label: {
+                    Label("Legg i ønskelisten på Discogs", systemImage: "heart")
                 }
-            } label: {
-                Label("Legg i ønskelisten på Discogs", systemImage: "heart")
+                .disabled(jobber)
             }
-            .disabled(jobber)
             if let beskjed {
                 Text(beskjed)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text("Discogs-samlingen")
-        } footer: {
-            if let bruker = samling.brukernavn {
-                Text("Kontoen \(bruker).")
-            }
+            Text("Min samling")
         }
     }
 
-    private func leggISamlingKnapp(_ treff: DiscogsTreff) -> some View {
+    private func leggISamlingKnapp(_ funn: Funn) -> some View {
         Button {
-            utfor("Lagt i samlingen") {
-                try await samling.leggTil(treff, med: skanner.discogsKlient())
+            jobber = true
+            beskjed = nil
+            Task {
+                beskjed = await samling.leggInn(Samlingsplate(funn: funn), discogs: skanner.speilklient()).tekst
+                jobber = false
             }
         } label: {
             Label("Legg i samlingen", systemImage: "plus.circle")

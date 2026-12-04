@@ -14,6 +14,8 @@ struct InnstillingerVisning: View {
     @State private var discogsToken = ""
     @State private var valuta = "EUR"
     @State private var bippelyd = true
+    @State private var speilTilDiscogs = true
+    @State private var importbeskjed: String?
     @State private var lastet = false
 
     var body: some View {
@@ -77,30 +79,37 @@ struct InnstillingerVisning: View {
 
                 if !innstillinger.discogsToken.isEmpty {
                     Section {
-                        if let bruker = samling.brukernavn {
+                        Toggle("Legg nye plater på Discogs også", isOn: $speilTilDiscogs)
+                        if let bruker = samling.discogsBruker {
                             LabeledContent("Konto", value: bruker)
-                            LabeledContent("Plater i samlingen", value: "\(samling.antall)")
                         }
-                        if let sist = samling.sistOppdatert {
-                            LabeledContent("Oppdatert", value: sist.formatted(.relative(presentation: .named)))
+                        if let sist = samling.sistImportert {
+                            LabeledContent("Sist hentet", value: sist.formatted(.relative(presentation: .named)))
                         }
                         Button {
-                            Task { await samling.oppdater(med: skanner.discogsKlient()) }
+                            Task {
+                                if let nye = await samling.hentFraDiscogs(med: skanner.discogsKlient()) {
+                                    importbeskjed = nye == 0 ? "Ingen nye plater" : "\(nye) nye plater lagt inn"
+                                }
+                            }
                         } label: {
-                            if samling.oppdaterer {
+                            if samling.importerer {
                                 HStack { ProgressView(); Text("Henter samlingen …") }
                             } else {
-                                Text("Oppdater samlingen nå")
+                                Text("Hent samlingen fra Discogs")
                             }
                         }
-                        .disabled(samling.oppdaterer)
+                        .disabled(samling.importerer)
+                        if let importbeskjed {
+                            Text(importbeskjed).font(.footnote).foregroundStyle(.secondary)
+                        }
                         if let feil = samling.feilmelding {
                             Text(feil).font(.footnote).foregroundStyle(Color.aksent)
                         }
                     } header: {
                         Text("Discogs-samling")
                     } footer: {
-                        Text("Brukes til å varsle når du har en plate fra før. Samlingen lagres på telefonen, så sjekken virker også uten dekning.")
+                        Text("Henting legger inn plater som mangler i Min samling, og fjerner aldri noe. Samlingen i appen virker også uten Discogs.")
                     }
                 }
 
@@ -144,6 +153,7 @@ struct InnstillingerVisning: View {
         discogsToken = innstillinger.discogsToken
         valuta = innstillinger.valuta
         bippelyd = innstillinger.bippelyd
+        speilTilDiscogs = innstillinger.speilTilDiscogs
     }
 
     private func lagre() {
@@ -155,9 +165,14 @@ struct InnstillingerVisning: View {
         innstillinger.geminiModell = renset(geminiModell).isEmpty ? Innstillinger.standardGeminiModell : renset(geminiModell)
         innstillinger.mistralNokkel = renset(mistralNokkel)
         innstillinger.mistralModell = renset(mistralModell).isEmpty ? Innstillinger.standardMistralModell : renset(mistralModell)
+        if renset(discogsToken) != innstillinger.discogsToken {
+            // Et nytt token kan høre til en annen konto.
+            samling.glemDiscogs()
+        }
         innstillinger.discogsToken = renset(discogsToken)
         innstillinger.valuta = valuta
         innstillinger.bippelyd = bippelyd
+        innstillinger.speilTilDiscogs = speilTilDiscogs
         innstillinger.lagre()
     }
 }

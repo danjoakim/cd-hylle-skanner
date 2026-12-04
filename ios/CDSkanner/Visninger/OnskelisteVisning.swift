@@ -2,7 +2,6 @@ import SwiftUI
 
 struct OnskelisteVisning: View {
     @Environment(Onskeliste.self) private var onskeliste
-    @Environment(\.dismiss) private var lukk
 
     @State private var nyArtist = ""
     @State private var nyttAlbum = ""
@@ -38,12 +37,6 @@ struct OnskelisteVisning: View {
                 }
             }
             .navigationTitle("Ønskeliste")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Ferdig") { lukk() }
-                }
-            }
         }
     }
 }

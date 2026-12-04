@@ -1,0 +1,420 @@
+import SwiftUI
+
+/// Min samling: platene du eier, med søk, filtre, sortering og terningkast.
+struct SamlingVisning: View {
+    @Environment(Samling.self) private var samling
+    @Environment(Vurderinger.self) private var vurderinger
+    @Environment(Innstillinger.self) private var innstillinger
+    @Environment(Skanner.self) private var skanner
+
+    @State private var sok = ""
+    @State private var filter: Samlingsfilter = .alle
+    @AppStorage("samlingSortering") private var sortering: Samlingssortering = .sistLagtTil
+    @AppStorage("samlingSomRutenett") private var somRutenett = true
+
+    @State private var visStrekkode = false
+    @State private var visNyPlate = false
+    @State private var visInnstillinger = false
+    @State private var manglerDiscogs = false
+    @State private var importbeskjed: String?
+
+    private var utvalg: [Samlingsplate] {
+        let sokeord = Tekst.normaliser(sok)
+        let filtrert = samling.plater.filter { plate in
+            switch filter {
+            case .alle: break
+            case .cd: if plate.format != "CD" { return false }
+            case .lp: if plate.format != "LP" { return false }
+            case .kassett: if plate.format != "Kassett" { return false }
+            case .utenTerning: if vurderinger.terning(for: plate) != nil { return false }
+            }
+            guard !sokeord.isEmpty else { return true }
+            return Tekst.normaliser("\(plate.artist) \(plate.album)").contains(sokeord)
+        }
+        switch sortering {
+        case .sistLagtTil:
+            return filtrert.sorted { $0.lagtTil > $1.lagtTil }
+        case .artist:
+            return filtrert.sorted {
+                let a = $0.artist.localizedCaseInsensitiveCompare($1.artist)
+                return a == .orderedSame ? ($0.aar ?? "") < ($1.aar ?? "") : a == .orderedAscending
+            }
+        case .album:
+            return filtrert.sorted { $0.album.localizedCaseInsensitiveCompare($1.album) == .orderedAscending }
+        case .terning:
+            return filtrert.sorted { (vurderinger.terning(for: $0) ?? 0) > (vurderinger.terning(for: $1) ?? 0) }
+        }
+    }
+
+    private var antallMedTerning: Int {
+        samling.plater.filter { vurderinger.terning(for: $0) != nil }.count
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if samling.erTom {
+                    TomSamling(bippInn: bippInn, skrivInn: { visNyPlate = true },
+                               hentFraDiscogs: hentFraDiscogs, importbeskjed: importbeskjed)
+                } else {
+                    innhold
+                }
+            }
+            .navigationTitle("Min samling")
+            .navigationDestination(for: UUID.self) { id in
+                SamlingsplateVisning(id: id)
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(action: bippInn) {
+                            Label("Bipp inn med strekkode", systemImage: "barcode.viewfinder")
+                        }
+                        Button { visNyPlate = true } label: {
+                            Label("Skriv inn selv", systemImage: "square.and.pencil")
+                        }
+                        Button(action: hentFraDiscogs) {
+                            Label("Hent fra Discogs", systemImage: "arrow.down.circle")
+                        }
+                        .disabled(samling.importerer)
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Legg til plater")
+                }
+            }
+            .fullScreenCover(isPresented: $visStrekkode) {
+                StrekkodeVisning(samlingsmodus: true)
+            }
+            .sheet(isPresented: $visNyPlate) {
+                NyPlateVisning()
+            }
+            .sheet(isPresented: $visInnstillinger, onDismiss: { skanner.innstillingerEndret() }) {
+                InnstillingerVisning()
+            }
+            .alert("Mangler Discogs-token", isPresented: $manglerDiscogs) {
+                Button("Gå til innstillinger") { visInnstillinger = true }
+                Button("Ikke nå", role: .cancel) {}
+            } message: {
+                Text("Strekkoder slås opp på Discogs, så det trengs et Discogs-token. Du lager det gratis på discogs.com under Settings → Developers. Du kan også skrive inn platene selv.")
+            }
+        }
+    }
+
+    private var innhold: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(oppsummering)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Samlingsfilter.allCases) { valg in
+                            Button {
+                                filter = valg
+                            } label: {
+                                Text(valg.navn)
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                                    .foregroundStyle(filter == valg ? Color.white : Color.primary)
+                                    .background(filter == valg ? Color.aksent : Color(.secondarySystemBackground),
+                                                in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(filter == valg ? .isSelected : [])
+                        }
+                    }
+                }
+
+                HStack {
+                    Menu {
+                        Picker("Sorter", selection: $sortering) {
+                            ForEach(Samlingssortering.allCases) { valg in
+                                Text(valg.navn).tag(valg)
+                            }
+                        }
+                    } label: {
+                        Label(sortering.navn, systemImage: "arrow.up.arrow.down")
+                            .font(.subheadline)
+                    }
+                    Spacer()
+                    Picker("Visning", selection: $somRutenett) {
+                        Image(systemName: "square.grid.3x3").tag(true).accessibilityLabel("Rutenett")
+                        Image(systemName: "list.bullet").tag(false).accessibilityLabel("Liste")
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 100)
+                }
+
+                let plater = utvalg
+                if plater.isEmpty {
+                    ContentUnavailableView.search(text: sok)
+                        .padding(.top, 30)
+                } else if somRutenett {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
+                        ForEach(plater) { plate in
+                            NavigationLink(value: plate.id) {
+                                PlateRute(plate: plate, terning: vurderinger.terning(for: plate))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                } else {
+                    LazyVStack(spacing: 0) {
+                        ForEach(plater) { plate in
+                            NavigationLink(value: plate.id) {
+                                PlateRad(plate: plate, terning: vurderinger.terning(for: plate))
+                                    .padding(.vertical, 8)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Divider()
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom)
+        }
+        .searchable(text: $sok, prompt: "Søk i samlingen")
+    }
+
+    private var oppsummering: String {
+        let plater = samling.antall == 1 ? "1 plate" : "\(samling.antall) plater"
+        return antallMedTerning == 0 ? plater : "\(plater) · \(antallMedTerning) med terningkast"
+    }
+
+    private func bippInn() {
+        if innstillinger.harDiscogs {
+            visStrekkode = true
+        } else {
+            manglerDiscogs = true
+        }
+    }
+
+    private func hentFraDiscogs() {
+        guard innstillinger.harDiscogs else {
+            manglerDiscogs = true
+            return
+        }
+        importbeskjed = nil
+        Task {
+            if let nye = await samling.hentFraDiscogs(med: skanner.discogsKlient()) {
+                importbeskjed = nye == 0 ? "Ingen nye plater på Discogs" : "\(nye) plater hentet fra Discogs"
+            } else if let feil = samling.feilmelding {
+                importbeskjed = "Det gikk ikke: \(feil)"
+            }
+        }
+    }
+}
+
+enum Samlingsfilter: String, CaseIterable, Identifiable {
+    case alle, cd, lp, kassett, utenTerning
+    var id: String { rawValue }
+    var navn: String {
+        switch self {
+        case .alle: return "Alle"
+        case .cd: return "CD"
+        case .lp: return "LP"
+        case .kassett: return "Kassett"
+        case .utenTerning: return "Uten terning"
+        }
+    }
+}
+
+enum Samlingssortering: String, CaseIterable, Identifiable {
+    case sistLagtTil, artist, album, terning
+    var id: String { rawValue }
+    var navn: String {
+        switch self {
+        case .sistLagtTil: return "Sist lagt til"
+        case .artist: return "Artist"
+        case .album: return "Album"
+        case .terning: return "Terningkast"
+        }
+    }
+}
+
+// MARK: - Tom samling
+
+private struct TomSamling: View {
+    @Environment(Samling.self) private var samling
+    let bippInn: () -> Void
+    let skrivInn: () -> Void
+    let hentFraDiscogs: () -> Void
+    let importbeskjed: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Image("Jeger")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 120, height: 120)
+                    .clipShape(RoundedRectangle(cornerRadius: 28))
+                    .accessibilityHidden(true)
+                Text("Hylla er tom, foreløpig")
+                    .font(.title2.weight(.bold))
+                Text("Legg inn platene du eier, så vet jegeren hva du har fra før når du står i butikken.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+
+                VStack(spacing: 10) {
+                    Button(action: bippInn) {
+                        Label("Bipp inn platene", systemImage: "barcode.viewfinder")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button(action: hentFraDiscogs) {
+                        if samling.importerer {
+                            HStack { ProgressView(); Text("Henter fra Discogs …") }
+                                .frame(maxWidth: .infinity)
+                        } else {
+                            Label("Hent fra Discogs", systemImage: "arrow.down.circle")
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(samling.importerer)
+                    Button("Skriv inn selv", action: skrivInn)
+                        .padding(.top, 2)
+                }
+                .controlSize(.large)
+                .padding(.top, 6)
+
+                if let importbeskjed {
+                    Text(importbeskjed)
+                        .font(.footnote)
+                        .foregroundStyle(Color.aksent)
+                }
+
+                Label("Samlingen lagres på telefonen og kommer med i iCloud-sikkerhetskopien. Du trenger ingen Discogs-konto.",
+                      systemImage: "icloud")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 10)
+            }
+            .padding(24)
+        }
+    }
+}
+
+// MARK: - Rute og rad
+
+/// Omslag, eller en fargeflate med tittelen når omslaget mangler.
+struct PlateOmslag: View {
+    let plate: Samlingsplate
+    var hjorne: CGFloat = 8
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if let url = plate.omslag ?? plate.miniatyr {
+                    AsyncImage(url: url) { bilde in
+                        bilde.resizable().scaledToFill()
+                    } placeholder: {
+                        erstatning
+                    }
+                } else {
+                    erstatning
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: hjorne))
+    }
+
+    private var erstatning: some View {
+        ZStack(alignment: .bottomLeading) {
+            farge
+            Text(plate.album.isEmpty ? plate.artist : plate.album)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.white)
+                .lineLimit(3)
+                .padding(6)
+        }
+    }
+
+    /// Fast farge per plate, så den ikke bytter hver gang appen åpnes.
+    private var farge: Color {
+        let fargene: [Color] = [
+            Color(red: 0.18, green: 0.36, blue: 0.27), Color(red: 0.71, green: 0.25, blue: 0.06),
+            Color(red: 0.20, green: 0.29, blue: 0.45), Color(red: 0.45, green: 0.31, blue: 0.20),
+            Color(red: 0.42, green: 0.22, blue: 0.40), Color(red: 0.30, green: 0.30, blue: 0.32),
+        ]
+        let sum = plate.tekstnokkel.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+        return fargene[sum % fargene.count]
+    }
+}
+
+struct PlateRute: View {
+    let plate: Samlingsplate
+    var terning: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            PlateOmslag(plate: plate)
+                .overlay(alignment: .topLeading) {
+                    if !plate.format.isEmpty {
+                        Text(plate.format)
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4))
+                            .padding(4)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if let terning {
+                        Image(systemName: "die.face.\(terning).fill")
+                            .font(.title3)
+                            .foregroundStyle(Color.aksent, Color.white)
+                            .padding(4)
+                            .accessibilityLabel("Terningkast \(terning)")
+                    }
+                }
+            Text(plate.album.isEmpty ? "Ukjent album" : plate.album)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+            Text(plate.artist)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+}
+
+struct PlateRad: View {
+    let plate: Samlingsplate
+    var terning: Int?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PlateOmslag(plate: plate, hjorne: 6)
+                .frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(plate.album.isEmpty ? "Ukjent album" : plate.album)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text(plate.artist)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                let detaljer = [plate.format.isEmpty ? nil : plate.format, plate.aar].compactMap { $0 }
+                if !detaljer.isEmpty {
+                    Text(detaljer.joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if let terning {
+                Image(systemName: "die.face.\(terning).fill")
+                    .font(.title3)
+                    .foregroundStyle(Color.aksent)
+                    .accessibilityLabel("Terningkast \(terning)")
+            }
+        }
+    }
+}

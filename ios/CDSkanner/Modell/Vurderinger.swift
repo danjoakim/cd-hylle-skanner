@@ -10,6 +10,25 @@ struct Vurdering: Codable, Hashable {
     var dato: Date
 }
 
+/// Noe som kan få terningkast: et funn i butikken eller en plate i samlingen.
+/// Begge gir samme nøkkel for samme album, så vurderingen følger platen hjem.
+protocol Vurderbar {
+    var artist: String { get }
+    var album: String { get }
+    var vurderingsMaster: Int? { get }
+    var vurderingsRelease: Int? { get }
+}
+
+extension Funn: Vurderbar {
+    var vurderingsMaster: Int? { treff?.masterId }
+    var vurderingsRelease: Int? { treff?.releaseId }
+}
+
+extension Samlingsplate: Vurderbar {
+    var vurderingsMaster: Int? { masterId }
+    var vurderingsRelease: Int? { releaseId }
+}
+
 /// Dine egne vurderinger, lagret på telefonen. Første steg mot terningkast fra mange anmeldere.
 ///
 /// En vurdering gjelder albumet, ikke én utgave, så den følger med fra CD til LP.
@@ -30,38 +49,38 @@ final class Vurderinger {
         }
     }
 
-    static func nokkel(for funn: Funn) -> String {
-        if let master = funn.treff?.masterId { return "master:\(master)" }
-        if let release = funn.treff?.releaseId { return "release:\(release)" }
+    static func nokkel(for funn: some Vurderbar) -> String {
+        if let master = funn.vurderingsMaster { return "master:\(master)" }
+        if let release = funn.vurderingsRelease { return "release:\(release)" }
         return "tekst:\(Tekst.normaliser(funn.artist))|\(Tekst.normaliser(funn.album))"
     }
 
-    func vurdering(for funn: Funn) -> Vurdering? {
+    func vurdering(for funn: some Vurderbar) -> Vurdering? {
         alle[Vurderinger.nokkel(for: funn)]
     }
 
-    func terning(for funn: Funn) -> Int? {
+    func terning(for funn: some Vurderbar) -> Int? {
         vurdering(for: funn)?.terning
     }
 
     /// Trykk på samme terning igjen for å fjerne den.
-    func settTerning(_ verdi: Int, for funn: Funn) {
+    func settTerning(_ verdi: Int, for funn: some Vurderbar) {
         var ny = vurdering(for: funn) ?? tom(for: funn)
         ny.terning = ny.terning == verdi ? nil : verdi
         lagre(ny, for: funn)
     }
 
-    func settKommentar(_ tekst: String, for funn: Funn) {
+    func settKommentar(_ tekst: String, for funn: some Vurderbar) {
         var ny = vurdering(for: funn) ?? tom(for: funn)
         ny.kommentar = tekst
         lagre(ny, for: funn)
     }
 
-    private func tom(for funn: Funn) -> Vurdering {
+    private func tom(for funn: some Vurderbar) -> Vurdering {
         Vurdering(terning: nil, kommentar: "", artist: funn.artist, album: funn.album, dato: Date())
     }
 
-    private func lagre(_ vurdering: Vurdering, for funn: Funn) {
+    private func lagre(_ vurdering: Vurdering, for funn: some Vurderbar) {
         var ny = vurdering
         ny.dato = Date()
         let nokkel = Vurderinger.nokkel(for: funn)

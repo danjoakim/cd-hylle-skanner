@@ -163,8 +163,22 @@ actor DiscogsKlient {
                 URLQueryItem(name: "page", value: String(side)),
             ])
             let svar = try JSONDecoder().decode(Samlingsside.self, from: data)
-            alle += svar.releases.map {
-                Samlingselement(releaseId: $0.id, masterId: ($0.basic_information?.master_id ?? 0) > 0 ? $0.basic_information?.master_id : nil)
+            let datoleser = ISO8601DateFormatter()
+            alle += svar.releases.map { utgivelse in
+                let info = utgivelse.basic_information
+                let master = info?.master_id ?? 0
+                let aar = info?.year ?? 0
+                return Samlingselement(
+                    releaseId: utgivelse.id,
+                    masterId: master > 0 ? master : nil,
+                    artist: (info?.artists ?? []).map { Tekst.rensDiscogsNavn($0.name) }.joined(separator: " & "),
+                    album: info?.title ?? "",
+                    aar: aar > 0 ? String(aar) : nil,
+                    format: (info?.formats ?? []).map(\.name),
+                    miniatyr: (info?.thumb).flatMap { $0.isEmpty ? nil : URL(string: $0) },
+                    omslag: (info?.cover_image).flatMap { $0.isEmpty ? nil : URL(string: $0) },
+                    lagtTil: utgivelse.date_added.flatMap { datoleser.date(from: $0) }
+                )
             }
             antallSider = svar.pagination?.pages ?? 1
             side += 1
@@ -218,9 +232,16 @@ actor DiscogsKlient {
 
 // MARK: - Discogs-JSON
 
-struct Samlingselement: Codable, Hashable {
+struct Samlingselement: Hashable {
     let releaseId: Int
     let masterId: Int?
+    let artist: String
+    let album: String
+    let aar: String?
+    let format: [String]
+    let miniatyr: URL?
+    let omslag: URL?
+    let lagtTil: Date?
 }
 
 private struct Identitet: Decodable {
@@ -232,10 +253,20 @@ private struct Samlingsside: Decodable {
         let pages: Int?
     }
     struct Utgivelse: Decodable {
+        struct Navn: Decodable {
+            let name: String
+        }
         struct Grunninfo: Decodable {
             let master_id: Int?
+            let title: String?
+            let year: Int?
+            let thumb: String?
+            let cover_image: String?
+            let artists: [Navn]?
+            let formats: [Navn]?
         }
         let id: Int
+        let date_added: String?
         let basic_information: Grunninfo?
     }
     let pagination: Sideinfo?

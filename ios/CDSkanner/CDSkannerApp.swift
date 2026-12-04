@@ -19,7 +19,7 @@ struct CDSkannerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HovedVisning()
+            RotVisning()
                 .tint(.aksent)
                 .environment(innstillinger)
                 .environment(onskeliste)

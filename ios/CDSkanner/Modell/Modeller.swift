@@ -44,6 +44,16 @@ enum Formatvalg: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Kort merke til visning: «CD», «LP» eller «Kassett». Tar både lest format og Discogs-navn.
+    static func merke(for kilde: String) -> String? {
+        switch discogsFormat(forLest: kilde) ?? kilde {
+        case "CD": return "CD"
+        case "Vinyl": return "LP"
+        case "Cassette": return "Kassett"
+        default: return nil
+        }
+    }
+
     /// Discogs-format for et format modellen har lest («CD», «LP», «kassett»).
     static func discogsFormat(forLest lest: String) -> String? {
         switch Tekst.normaliser(lest) {
@@ -179,13 +189,7 @@ struct Funn: Identifiable, Codable, Hashable {
 
     /// Kort formatmerke til listen: «CD», «LP» eller «Kassett».
     var formatmerke: String? {
-        let kilde = treff?.format.first ?? lestFormat ?? ""
-        switch Formatvalg.discogsFormat(forLest: kilde) ?? kilde {
-        case "CD": return "CD"
-        case "Vinyl": return "LP"
-        case "Cassette": return "Kassett"
-        default: return nil
-        }
+        Formatvalg.merke(for: treff?.format.first ?? lestFormat ?? "")
     }
 
     static func sikkerhetsrang(_ verdi: String) -> Int {

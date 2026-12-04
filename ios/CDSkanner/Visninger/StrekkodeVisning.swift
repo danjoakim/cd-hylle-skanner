@@ -2,7 +2,10 @@ import SwiftUI
 import VisionKit
 
 /// Live strekkodeskanning: hold platen foran kameraet, så bipper det og platen havner i listen.
+/// I samlingsmodus går platene rett inn i Min samling i stedet for i jakten.
 struct StrekkodeVisning: View {
+    var samlingsmodus = false
+
     @Environment(Skanner.self) private var skanner
     @Environment(Innstillinger.self) private var innstillinger
     @Environment(Onskeliste.self) private var onskeliste
@@ -14,7 +17,7 @@ struct StrekkodeVisning: View {
     @State private var sisteKode: (kode: String, tid: Date)?
     /// Beskjed om samlingen under resultatet, f.eks. «Du har denne fra før».
     @State private var samlingsbeskjed: (tekst: String, erVarsel: Bool)?
-    /// For når du kommer hjem og vil bippe nye plater rett inn i Discogs-samlingen.
+    /// For når du kommer hjem og vil bippe nye plater rett inn i samlingen.
     @AppStorage("leggRettISamling") private var leggRettISamling = false
 
     private var stottes: Bool {
@@ -38,7 +41,7 @@ struct StrekkodeVisning: View {
 
             VStack(spacing: 12) {
                 HStack {
-                    Text(skannetIRunden.isEmpty ? "Hold strekkoden foran kameraet" : "\(skannetIRunden.count) skannet")
+                    Text(overskrift)
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -50,7 +53,7 @@ struct StrekkodeVisning: View {
                         .padding(.vertical, 8)
                         .background(.ultraThinMaterial, in: Capsule())
                 }
-                if samling.erKoblet {
+                if !samlingsmodus {
                     Toggle("Legg rett i samlingen", isOn: $leggRettISamling)
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14)
@@ -86,6 +89,19 @@ struct StrekkodeVisning: View {
         samlingsbeskjed = nil
 
         Task {
+            if samlingsmodus {
+                let (status, beskjed) = await leggISamlingen(kode)
+                if case .iSamlingen = status, beskjed?.erVarsel != true {
+                    // Gikk fint, bippet holder.
+                } else {
+                    Bipper.delt.advarsel()
+                }
+                if sisteKode?.kode == kode {
+                    sisteStatus = status
+                    samlingsbeskjed = beskjed
+                }
+                return
+            }
             let status = await skanner.slaOppSkannetKode(kode)
             let beskjed = await sjekkSamlingen(status)
             if case .funnet = status {
@@ -101,10 +117,35 @@ struct StrekkodeVisning: View {
         }
     }
 
-    /// Dublettsjekk mot Discogs-samlingen, og eventuelt legg platen rett inn.
+    private var overskrift: String {
+        if skannetIRunden.isEmpty {
+            return samlingsmodus ? "Bipp inn platene du eier" : "Hold strekkoden foran kameraet"
+        }
+        return samlingsmodus ? "\(skannetIRunden.count) bippet inn" : "\(skannetIRunden.count) skannet"
+    }
+
+    /// Samlingsmodus: slå opp koden og legg platen i samlingen, uten å røre jakten.
+    private func leggISamlingen(_ kode: String) async -> (Skanner.Kodestatus, (tekst: String, erVarsel: Bool)?) {
+        switch await skanner.slaOppStrekkode(kode) {
+        case .ingenToken:
+            return (.ingenToken, nil)
+        case .ikkeFunnet:
+            return (.ikkeFunnet(kode), nil)
+        case .feil(let melding):
+            return (.feil(melding), nil)
+        case .funnet(let resultat):
+            let plate = Samlingsplate(treff: resultat.treff, strekkode: kode)
+            if let finnes = samling.plater.first(where: { $0.releaseId == plate.releaseId }) {
+                return (.iSamlingen(finnes.id), ("Du har denne fra før", true))
+            }
+            let beskjed = await samling.leggInn(plate, discogs: skanner.speilklient())
+            return (.iSamlingen(plate.id), beskjed)
+        }
+    }
+
+    /// Dublettsjekk mot samlingen, og eventuelt legg platen rett inn.
     private func sjekkSamlingen(_ status: Skanner.Kodestatus) async -> (tekst: String, erVarsel: Bool)? {
-        guard samling.erKoblet,
-              case .funnet(let id) = status,
+        guard case .funnet(let id) = status,
               let funn = skanner.funn.first(where: { $0.id == id }),
               let treff = funn.treff
         else { return nil }
@@ -119,12 +160,8 @@ struct StrekkodeVisning: View {
             return ("Du har albumet i en annen utgave", true)
         case .nei:
             guard leggRettISamling else { return nil }
-            do {
-                try await samling.leggTil(treff, med: skanner.discogsKlient())
-                return ("Lagt i Discogs-samlingen", false)
-            } catch {
-                return ("Kunne ikke legge i samlingen: \(error.localizedDescription)", true)
-            }
+            return await samling.leggInn(Samlingsplate(treff: treff, strekkode: funn.strekkode),
+                                         discogs: skanner.speilklient())
         }
     }
 
@@ -151,13 +188,25 @@ struct StrekkodeVisning: View {
                             .foregroundStyle(samlingsbeskjed.erVarsel ? Color.aksent : Color(red: 0.184, green: 0.42, blue: 0.31))
                     }
                 }
+            case .iSamlingen(let id):
+                VStack(alignment: .leading, spacing: 8) {
+                    if let plate = samling.plater.first(where: { $0.id == id }) {
+                        PlateRad(plate: plate)
+                    }
+                    if let samlingsbeskjed {
+                        Label(samlingsbeskjed.tekst,
+                              systemImage: samlingsbeskjed.erVarsel ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(samlingsbeskjed.erVarsel ? Color.aksent : Color(red: 0.184, green: 0.42, blue: 0.31))
+                    }
+                }
             case .alleredeSkannet:
                 Label("Allerede skannet", systemImage: "checkmark.circle")
             case .ikkeFunnet(let kode):
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Fant ikke \(kode) på Discogs", systemImage: "questionmark.circle")
                         .font(.headline)
-                    Text("Ta et vanlig bilde av forsiden eller ryggen i stedet.")
+                    Text(samlingsmodus ? "Legg den inn for hånd fra Min samling." : "Ta et vanlig bilde av forsiden eller ryggen i stedet.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
