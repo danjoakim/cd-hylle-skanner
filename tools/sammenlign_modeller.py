@@ -9,6 +9,7 @@ beste målet på hvor godt en modell leser ryggene.
 Bruk:
     python3 tools/sammenlign_modeller.py bilde1.jpg [bilde2.jpg …]
     python3 tools/sammenlign_modeller.py --bare gemini bilde.jpg
+    python3 tools/sammenlign_modeller.py --format lp kasse.jpg
 
 Nøkler leses fra miljøvariabler eller fra .env i rotmappen:
     GEMINI_API_KEY, MISTRAL_API_KEY, DISCOGS_TOKEN
@@ -43,6 +44,16 @@ RESULTATMAPPE = ROT / "tools" / "resultater"
 STANDARD_GEMINI = "gemini-3.8-flash"
 STANDARD_MISTRAL = "mistral-medium-latest"
 MAKS_SIDE = 2560
+
+# Samme tillegg som Formatvalg.instrukstillegg i appen (Modeller.swift).
+FORMATTILLEGG = {
+    "alle": "Brukeren leter etter alle formater. Oppgi formatet for hver plate.",
+    "cd": "Brukeren leter bare etter CD-er. Ta bare med CD-er.",
+    "lp": "Brukeren leter bare etter LP-er og andre vinylplater. Ta bare med vinyl.",
+    "kassett": "Brukeren leter bare etter kassetter. Ta bare med kassetter.",
+}
+DISCOGS_FORMAT = {"cd": "CD", "lp": "Vinyl", "vinyl": "Vinyl", "ep": "Vinyl", "singel": "Vinyl",
+                  "single": "Vinyl", "kassett": "Cassette", "cassette": "Cassette", "mc": "Cassette"}
 
 
 # ---------------------------------------------------------------- oppsett
@@ -215,17 +226,20 @@ class Discogs:
         }, tidsavbrudd=30)
         return svar.get("results", [])
 
-    def bekreft(self, artist: str, album: str) -> str | None:
+    def bekreft(self, artist: str, album: str, format_: str | None = None) -> str | None:
         """Returnerer «Artist - Album» fra Discogs, eller None."""
-        nokkel = (normaliser(artist), normaliser(album))
+        nokkel = (normaliser(artist), normaliser(album), format_ or "")
         if nokkel in self.buffer:
             return self.buffer[nokkel]
 
+        filter_ = {"format": format_} if format_ else {}
         forsok = []
         if artist and album:
-            forsok.append({"type": "release", "artist": artist, "release_title": album, "format": "CD", "per_page": 10})
-            forsok.append({"type": "release", "artist": artist, "release_title": album, "per_page": 10})
-        forsok.append({"type": "release", "q": f"{artist} {album}".strip(), "per_page": 10})
+            grunnlag = {"type": "release", "artist": artist, "release_title": album, "per_page": 10}
+            if filter_:
+                forsok.append({**grunnlag, **filter_})
+            forsok.append(grunnlag)
+        forsok.append({"type": "release", "q": f"{artist} {album}".strip(), "per_page": 10, **filter_})
 
         funnet = None
         for parametre in forsok:
@@ -258,9 +272,11 @@ def main() -> int:
     parser.add_argument("--bare", choices=sorted(MODELLER), action="append",
                         help="Kjør bare denne modellen (kan gjentas)")
     parser.add_argument("--uten-discogs", action="store_true", help="Hopp over Discogs-sjekken")
+    parser.add_argument("--format", choices=sorted(FORMATTILLEGG), default="alle",
+                        help="Hva det letes etter, som formatvalget i appen (standard: alle)")
     args = parser.parse_args()
 
-    prompt = PROMPT_FIL.read_text(encoding="utf-8")
+    prompt = PROMPT_FIL.read_text(encoding="utf-8") + "\n\n" + FORMATTILLEGG[args.format]
     valgte = args.bare or sorted(MODELLER)
     aktive = [navn for navn in valgte if os.environ.get(MODELLER[navn][0])]
     for navn in valgte:
@@ -305,9 +321,11 @@ def main() -> int:
             bekreftet = 0
             for p in plater:
                 artist, album = str(p.get("artist", "")).strip(), str(p.get("album", "")).strip()
-                linje = f"  {artist or '?'} – {album or '?'}  [{p.get('sikkerhet', '')}]"
+                lest_format = str(p.get("format", "")).strip()
+                linje = f"  {artist or '?'} – {album or '?'}  [{lest_format or '?'}, {p.get('sikkerhet', '')}]"
                 if discogs:
-                    treff = discogs.bekreft(artist, album)
+                    format_ = DISCOGS_FORMAT.get(lest_format.casefold()) or DISCOGS_FORMAT.get(args.format)
+                    treff = discogs.bekreft(artist, album, format_)
                     p["discogs"] = treff
                     if treff:
                         bekreftet += 1

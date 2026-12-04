@@ -25,6 +25,8 @@ final class Innstillinger {
     var geminiModell: String
     var mistralModell: String
     var valuta: String
+    /// Velges i hovedskjermen og lagres med en gang (se settFormat).
+    private(set) var formatvalg: Formatvalg
     var geminiNokkel: String
     var mistralNokkel: String
     var discogsToken: String
@@ -32,13 +34,21 @@ final class Innstillinger {
     private let lager = UserDefaults.standard
 
     init() {
+        // Lokal kopi: egenskapen `lager` kan ikke leses før alle egenskaper er satt.
+        let lager = UserDefaults.standard
         leverandor = Leverandor(rawValue: lager.string(forKey: "leverandor") ?? "") ?? .gemini
         geminiModell = lager.string(forKey: "geminiModell") ?? Innstillinger.standardGeminiModell
         mistralModell = lager.string(forKey: "mistralModell") ?? Innstillinger.standardMistralModell
         valuta = lager.string(forKey: "valuta") ?? "EUR"
+        formatvalg = Formatvalg(rawValue: lager.string(forKey: "formatvalg") ?? "") ?? .alle
         geminiNokkel = Nokkelring.les("gemini")
         mistralNokkel = Nokkelring.les("mistral")
         discogsToken = Nokkelring.les("discogs")
+    }
+
+    func settFormat(_ nytt: Formatvalg) {
+        formatvalg = nytt
+        lager.set(nytt.rawValue, forKey: "formatvalg")
     }
 
     func lagre() {

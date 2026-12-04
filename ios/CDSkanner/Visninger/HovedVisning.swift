@@ -17,6 +17,13 @@ struct HovedVisning: View {
 
     private var kameraFinnes: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
+    private var formatBinding: Binding<Formatvalg> {
+        Binding(get: { innstillinger.formatvalg }, set: { innstillinger.settFormat($0) })
+    }
+
+    /// Formatmerket i listen trengs bare når alle formater er med.
+    private var visFormat: Bool { innstillinger.formatvalg == .alle }
+
     private var onsketreff: [Funn] { skanner.funn.filter { onskeliste.treffer($0) } }
 
     private var sorterteFunn: [Funn] {
@@ -38,6 +45,19 @@ struct HovedVisning: View {
                     }
                 }
 
+                Section {
+                    Picker("Leter etter", selection: formatBinding) {
+                        ForEach(Formatvalg.allCases) { valg in
+                            Text(valg.navn).tag(valg)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                } header: {
+                    Text("Leter etter")
+                }
+
                 if !skanner.bilder.isEmpty {
                     Section("Bilder i denne økten") {
                         Bildestripe()
@@ -53,7 +73,7 @@ struct HovedVisning: View {
                     Section {
                         ForEach(onsketreff) { funn in
                             NavigationLink(value: funn.id) {
-                                FunnRad(funn: funn, erOnsket: true)
+                                FunnRad(funn: funn, erOnsket: true, visFormat: visFormat)
                             }
                         }
                     } header: {
@@ -71,7 +91,7 @@ struct HovedVisning: View {
                     Section("Funnet (\(skanner.funn.count))") {
                         ForEach(sorterteFunn) { funn in
                             NavigationLink(value: funn.id) {
-                                FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn))
+                                FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: visFormat)
                             }
                             .swipeActions {
                                 Button("Fjern", role: .destructive) {
@@ -267,6 +287,7 @@ private struct BildeMiniatyr: View {
 struct FunnRad: View {
     let funn: Funn
     let erOnsket: Bool
+    var visFormat = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -323,6 +344,9 @@ struct FunnRad: View {
                 Image(systemName: "exclamationmark.triangle")
                 Text("Discogs-feil")
             }
+            if visFormat, let merke = funn.formatmerke {
+                Text("· \(merke)")
+            }
             if funn.erUsikker {
                 Text("· usikker lesing")
                     .foregroundStyle(.orange)
@@ -334,9 +358,9 @@ struct FunnRad: View {
 private struct Tomtilstand: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Ta bilde av CD-ryggene", systemImage: "camera.viewfinder")
+            Label("Ta bilde av ryggene", systemImage: "camera.viewfinder")
                 .font(.headline)
-            Text("Hylle, kasse eller bunke spiller ingen rolle, så lenge ryggene er synlige. Ta gjerne flere bilder fra litt ulike vinkler. Da blir gjenskinn mindre et problem, og funnene slås sammen automatisk.")
+            Text("Hylle, kasse eller bunke spiller ingen rolle, så lenge ryggene er synlige. Ta gjerne flere bilder fra litt ulike vinkler. Da blir gjenskinn mindre et problem, og funnene slås sammen automatisk. Et bilde av ett omslag fungerer også.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

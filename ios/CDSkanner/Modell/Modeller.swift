@@ -1,21 +1,78 @@
 import Foundation
 
+// MARK: - Format
+
+/// Hva brukeren leter etter. Styrer instruksen til bildemodellen og Discogs-søket.
+enum Formatvalg: String, CaseIterable, Identifiable {
+    case alle
+    case cd
+    case lp
+    case kassett
+
+    var id: String { rawValue }
+
+    var navn: String {
+        switch self {
+        case .alle: return "Alle"
+        case .cd: return "CD"
+        case .lp: return "LP"
+        case .kassett: return "Kassett"
+        }
+    }
+
+    /// Instruks som legges til etter skanneprompt.txt.
+    var instrukstillegg: String {
+        switch self {
+        case .alle:
+            return "Brukeren leter etter alle formater. Oppgi formatet for hver plate."
+        case .cd:
+            return "Brukeren leter bare etter CD-er. Ta bare med CD-er."
+        case .lp:
+            return "Brukeren leter bare etter LP-er og andre vinylplater. Ta bare med vinyl."
+        case .kassett:
+            return "Brukeren leter bare etter kassetter. Ta bare med kassetter."
+        }
+    }
+
+    /// Discogs sitt navn på formatet, til søkefilteret.
+    var discogsFormat: String? {
+        switch self {
+        case .alle: return nil
+        case .cd: return "CD"
+        case .lp: return "Vinyl"
+        case .kassett: return "Cassette"
+        }
+    }
+
+    /// Discogs-format for et format modellen har lest («CD», «LP», «kassett»).
+    static func discogsFormat(forLest lest: String) -> String? {
+        switch Tekst.normaliser(lest) {
+        case "cd": return "CD"
+        case "lp", "vinyl", "ep", "singel", "single": return "Vinyl"
+        case "kassett", "cassette", "mc": return "Cassette"
+        default: return nil
+        }
+    }
+}
+
 // MARK: - Svar fra bildemodellen
 
 /// Én plate slik bildemodellen leste den fra ryggen.
 struct ModellPlate: Decodable {
     var artist: String
     var album: String
+    var format: String
     var sikkerhet: String
     var merknad: String
 
     enum CodingKeys: String, CodingKey {
-        case artist, album, sikkerhet, merknad
+        case artist, album, format, sikkerhet, merknad
     }
 
-    init(artist: String, album: String, sikkerhet: String, merknad: String) {
+    init(artist: String, album: String, format: String = "", sikkerhet: String, merknad: String) {
         self.artist = artist
         self.album = album
+        self.format = format
         self.sikkerhet = sikkerhet
         self.merknad = merknad
     }
@@ -24,6 +81,8 @@ struct ModellPlate: Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         artist = ((try? c.decode(String.self, forKey: .artist)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         album = ((try? c.decode(String.self, forKey: .album)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lestFormat = ((try? c.decode(String.self, forKey: .format)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        format = lestFormat.lowercased() == "ukjent" ? "" : lestFormat
         sikkerhet = (try? c.decode(String.self, forKey: .sikkerhet)) ?? "middels"
         merknad = (try? c.decode(String.self, forKey: .merknad)) ?? ""
     }
@@ -102,6 +161,8 @@ struct Funn: Identifiable, Codable, Hashable {
     var lestAlbum: String
     var sikkerhet: String
     var merknad: String
+    /// Formatet modellen leste («CD», «LP», «kassett»). Valgfri, så eldre lagrede økter kan leses.
+    var lestFormat: String?
     var antallGangerSett = 1
     var status: DiscogsStatus = .venter
     var treff: DiscogsTreff?
@@ -111,6 +172,17 @@ struct Funn: Identifiable, Codable, Hashable {
     var artist: String { treff?.artist ?? korrigertArtist ?? lestArtist }
     var album: String { treff?.album ?? lestAlbum }
     var erUsikker: Bool { sikkerhet.lowercased() == "lav" }
+
+    /// Kort formatmerke til listen: «CD», «LP» eller «Kassett».
+    var formatmerke: String? {
+        let kilde = treff?.format.first ?? lestFormat ?? ""
+        switch Formatvalg.discogsFormat(forLest: kilde) ?? kilde {
+        case "CD": return "CD"
+        case "Vinyl": return "LP"
+        case "Cassette": return "Kassett"
+        default: return nil
+        }
+    }
 
     static func sikkerhetsrang(_ verdi: String) -> Int {
         switch verdi.lowercased() {

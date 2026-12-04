@@ -65,6 +65,9 @@ struct FunnDetaljVisning: View {
             Section("Lest fra ryggen") {
                 LabeledContent("Artist", value: funn.lestArtist.isEmpty ? "–" : funn.lestArtist)
                 LabeledContent("Album", value: funn.lestAlbum.isEmpty ? "–" : funn.lestAlbum)
+                if let format = funn.lestFormat {
+                    LabeledContent("Format", value: format)
+                }
                 LabeledContent("Sikkerhet", value: funn.sikkerhet)
                 if funn.antallGangerSett > 1 {
                     LabeledContent("Sett", value: "\(funn.antallGangerSett) ganger")

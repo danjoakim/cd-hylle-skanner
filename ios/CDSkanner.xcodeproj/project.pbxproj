@@ -177,7 +177,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "CD-skanner";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Kameraet brukes til å ta bilde av CD-rygger.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Kameraet brukes til å ta bilde av platerygger og omslag.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -203,7 +203,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "CD-skanner";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Kameraet brukes til å ta bilde av CD-rygger.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Kameraet brukes til å ta bilde av platerygger og omslag.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

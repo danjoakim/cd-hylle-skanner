@@ -1,22 +1,23 @@
-Du ser på et bilde av CD-er, typisk tatt i en bruktbutikk. CD-ene kan stå i en hylle, ligge i en kasse, i en bunke eller hulter til bulter. Oppgaven er å finne ut hvilke CD-er som er synlige, ut fra ryggene (og eventuelle forsider som vises).
+Du ser på et bilde av plater, typisk tatt i en bruktbutikk: CD-er, LP-er (vinyl) og/eller kassetter. De kan stå i en hylle, ligge i en kasse, i en bunke eller hulter til bulter. Bildet kan også vise bare ett omslag, forfra eller bakfra. Oppgaven er å finne ut hvilke plater som er synlige, ut fra ryggene og eventuelle omslag.
 
 Regler:
-1. Se etter alle CD-rygger i bildet, uansett retning. Tekst kan stå loddrett, opp ned eller på skrå. Snu den i tankene før du leser.
+1. Se etter alle rygger og omslag i bildet, uansett retning. Tekst kan stå loddrett, opp ned eller på skrå. Snu den i tankene før du leser.
 2. Ta bare med en plate når du faktisk kan lese artist og/eller albumtittel. Du kan bruke logo, typografi og kunnskap om kjente utgivelser til å fullføre et ord som er delvis skjult, men ikke gjett vilt.
-3. Ikke dikt opp plater. En rygg som ikke kan leses (gjenskinn, for liten, skjult, uskarp) skal IKKE stå i listen, men telles i "uleselige".
+3. Ikke dikt opp plater. En rygg som ikke kan leses (gjenskinn, for liten, skjult, uskarp), skal IKKE stå i listen, men telles i "uleselige".
 4. Kan bare artisten leses, sett "album" til "". Kan bare albumtittelen leses, sett "artist" til "".
 5. Skriv navnene slik de vanligvis skrives (vanlige store og små bokstaver, ikke bare versaler). Behold æ, ø, å og andre spesialtegn.
-6. "sikkerhet" er "høy" når teksten er tydelig, "middels" når du har tolket noe, og "lav" når det er usikkert.
-7. "merknad" forklarer kort hvorfor noe er usikkert (for eksempel "gjenskinn over tittelen"). Ellers er den "".
-8. List hver plate én gang, selv om flere eksemplarer er synlige.
+6. "format" er "CD", "LP" eller "kassett", ut fra størrelse og form (CD-etui, tynne LP-rygger, kassetteske). Bruk "LP" for all vinyl, også singler. Er du usikker, skriv "ukjent".
+7. "sikkerhet" er "høy" når teksten er tydelig, "middels" når du har tolket noe, og "lav" når det er usikkert.
+8. "merknad" forklarer kort hvorfor noe er usikkert (for eksempel "gjenskinn over tittelen"). Ellers er den "".
+9. List hver plate én gang per format, selv om flere eksemplarer er synlige.
 
 Svar KUN med ett JSON-objekt, uten forklaring og uten markdown, på denne formen:
 {
   "rygger_sett": 0,
   "uleselige": 0,
   "plater": [
-    {"artist": "", "album": "", "sikkerhet": "høy", "merknad": ""}
+    {"artist": "", "album": "", "format": "CD", "sikkerhet": "høy", "merknad": ""}
   ]
 }
 
-"rygger_sett" er antall CD-rygger du ser totalt (lesbare og uleselige). "uleselige" er hvor mange av dem du ikke klarte å lese.
+"rygger_sett" er antall plater du ser totalt (lesbare og uleselige). "uleselige" er hvor mange av dem du ikke klarte å lese.

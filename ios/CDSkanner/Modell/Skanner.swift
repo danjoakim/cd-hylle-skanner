@@ -83,7 +83,8 @@ final class Skanner {
 
             do {
                 let klient = try innstillinger.lagBildeklient()
-                let svar = try await klient.analyser(jpeg: data)
+                let instruks = Skanneprompt.instruks(for: innstillinger.formatvalg)
+                let svar = try await klient.analyser(jpeg: data, instruks: instruks)
                 bildedata[id] = nil
                 slaSammen(svar.plater)
                 let lest = svar.plater.count
@@ -108,7 +109,11 @@ final class Skanner {
             if artist.isEmpty && album.isEmpty { continue }
             if album.isEmpty && Tekst.normaliser(artist) == "ukjent" { continue }
 
-            if let i = funn.firstIndex(where: { erSamme($0, artist: artist, album: album) }) {
+            let format = plate.format.isEmpty && innstillinger.formatvalg != .alle
+                ? innstillinger.formatvalg.navn
+                : plate.format
+
+            if let i = funn.firstIndex(where: { erSamme($0, artist: artist, album: album, format: format) }) {
                 funn[i].antallGangerSett += 1
                 // Et nytt bilde kan ha lest albumtittelen som manglet.
                 if funn[i].lestAlbum.isEmpty, !album.isEmpty, funn[i].treff == nil {
@@ -120,12 +125,20 @@ final class Skanner {
                     funn[i].merknad = plate.merknad
                 }
             } else {
-                funn.append(Funn(lestArtist: artist, lestAlbum: album, sikkerhet: plate.sikkerhet, merknad: plate.merknad))
+                funn.append(Funn(lestArtist: artist, lestAlbum: album, sikkerhet: plate.sikkerhet,
+                                 merknad: plate.merknad, lestFormat: format.isEmpty ? nil : format))
             }
         }
     }
 
-    private func erSamme(_ f: Funn, artist: String, album: String) -> Bool {
+    private func erSamme(_ f: Funn, artist: String, album: String, format: String) -> Bool {
+        // Samme album på CD og LP er to ulike funn.
+        if let a = Formatvalg.discogsFormat(forLest: format),
+           let b = f.lestFormat.flatMap(Formatvalg.discogsFormat(forLest:)),
+           a != b {
+            return false
+        }
+
         func albumLik() -> Bool {
             max(Tekst.likhet(f.lestAlbum, album), Tekst.likhet(f.album, album)) >= 0.85
         }
@@ -193,7 +206,11 @@ final class Skanner {
                         $0.korrigertArtist = navn
                         $0.status = navn == nil ? .ikkeFunnet : .bareArtist
                     }
-                } else if let treff = try await klient.finnUtgivelse(artist: f.lestArtist, album: f.lestAlbum) {
+                } else if let treff = try await klient.finnUtgivelse(
+                    artist: f.lestArtist,
+                    album: f.lestAlbum,
+                    format: f.lestFormat.flatMap(Formatvalg.discogsFormat(forLest:)) ?? innstillinger.formatvalg.discogsFormat
+                ) {
                     oppdaterFunn(id) {
                         $0.treff = treff
                         $0.status = .funnet

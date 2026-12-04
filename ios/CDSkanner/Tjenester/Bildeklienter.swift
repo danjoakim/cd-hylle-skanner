@@ -23,9 +23,9 @@ enum AnalyseFeil: LocalizedError {
     }
 }
 
-/// Felles grensesnitt for bildemodeller som leser CD-rygger.
+/// Felles grensesnitt for bildemodeller som leser platerygger.
 protocol Bildeklient {
-    func analyser(jpeg: Data) async throws -> ModellSvar
+    func analyser(jpeg: Data, instruks: String) async throws -> ModellSvar
 }
 
 /// Instruksen ligger i skanneprompt.txt, slik at appen og tools/sammenlign_modeller.py bruker samme tekst.
@@ -36,10 +36,15 @@ enum Skanneprompt {
             return innhold
         }
         return """
-        Finn alle lesbare CD-rygger i bildet. Svar KUN med JSON: \
+        Finn alle lesbare plate-rygger i bildet. Svar KUN med JSON: \
         {"rygger_sett": 0, "uleselige": 0, "plater": [{"artist": "", "album": "", "sikkerhet": "høy", "merknad": ""}]}
         """
     }()
+
+    /// Grunninstruksen pluss hva brukeren leter etter.
+    static func instruks(for format: Formatvalg) -> String {
+        tekst + "\n\n" + format.instrukstillegg
+    }
 }
 
 enum JSONTolker {
@@ -102,7 +107,7 @@ struct GeminiKlient: Bildeklient {
     let nokkel: String
     let modell: String
 
-    func analyser(jpeg: Data) async throws -> ModellSvar {
+    func analyser(jpeg: Data, instruks: String) async throws -> ModellSvar {
         let navn = modell.trimmingCharacters(in: .whitespaces)
         guard !navn.isEmpty,
               let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(navn):generateContent")
@@ -113,7 +118,7 @@ struct GeminiKlient: Bildeklient {
         let bildedel: [String: Any] = [
             "inlineData": ["mimeType": "image/jpeg", "data": jpeg.base64EncodedString()],
         ]
-        let deler: [[String: Any]] = [["text": Skanneprompt.tekst], bildedel]
+        let deler: [[String: Any]] = [["text": instruks], bildedel]
         let melding: [String: Any] = ["role": "user", "parts": deler]
         let oppsett: [String: Any] = ["temperature": 0.1, "responseMimeType": "application/json"]
         let kropp: [String: Any] = [
@@ -150,12 +155,12 @@ struct MistralKlient: Bildeklient {
     let nokkel: String
     let modell: String
 
-    func analyser(jpeg: Data) async throws -> ModellSvar {
+    func analyser(jpeg: Data, instruks: String) async throws -> ModellSvar {
         let navn = modell.trimmingCharacters(in: .whitespaces)
         guard !navn.isEmpty else { throw AnalyseFeil.ugyldigModellnavn(modell) }
 
         let innhold: [[String: String]] = [
-            ["type": "text", "text": Skanneprompt.tekst],
+            ["type": "text", "text": instruks],
             ["type": "image_url", "image_url": "data:image/jpeg;base64,\(jpeg.base64EncodedString())"],
         ]
         let melding: [String: Any] = ["role": "user", "content": innhold]

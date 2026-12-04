@@ -26,23 +26,25 @@ actor DiscogsKlient {
 
     // MARK: Oppslag
 
-    /// Finner beste utgivelse for en artist/album-kombinasjon. CD-utgaver foretrekkes.
-    func finnUtgivelse(artist: String, album: String) async throws -> DiscogsTreff? {
+    /// Finner beste utgivelse for en artist/album-kombinasjon.
+    /// `format` er Discogs sitt formatnavn («CD», «Vinyl», «Cassette»). Utgaver i det formatet foretrekkes.
+    func finnUtgivelse(artist: String, album: String, format: String?) async throws -> DiscogsTreff? {
         let type = URLQueryItem(name: "type", value: "release")
         let perSide = URLQueryItem(name: "per_page", value: "10")
+        let formatfilter = format.map { [URLQueryItem(name: "format", value: $0)] } ?? []
         var forsok: [[URLQueryItem]] = []
 
         if !artist.isEmpty && !album.isEmpty {
-            forsok.append([type, perSide,
-                           URLQueryItem(name: "artist", value: artist),
-                           URLQueryItem(name: "release_title", value: album),
-                           URLQueryItem(name: "format", value: "CD")])
-            forsok.append([type, perSide,
-                           URLQueryItem(name: "artist", value: artist),
-                           URLQueryItem(name: "release_title", value: album)])
+            let grunnlag = [type, perSide,
+                            URLQueryItem(name: "artist", value: artist),
+                            URLQueryItem(name: "release_title", value: album)]
+            if !formatfilter.isEmpty {
+                forsok.append(grunnlag + formatfilter)
+            }
+            forsok.append(grunnlag)
         }
         let fritekst = "\(artist) \(album)".trimmingCharacters(in: .whitespaces)
-        forsok.append([type, perSide, URLQueryItem(name: "q", value: fritekst)])
+        forsok.append([type, perSide, URLQueryItem(name: "q", value: fritekst)] + formatfilter)
 
         for sporring in forsok {
             let data = try await hent("/database/search", sporring)
@@ -50,7 +52,7 @@ actor DiscogsKlient {
             let kandidater = resultater.compactMap(DiscogsTreff.init(sokeresultat:))
 
             let rangert = kandidater
-                .map { ($0, poeng(for: $0, artist: artist, album: album)) }
+                .map { ($0, poeng(for: $0, artist: artist, album: album, format: format)) }
                 .max { $0.1 < $1.1 }
 
             if let rangert, rangert.1 >= 0.6 {
@@ -91,7 +93,7 @@ actor DiscogsKlient {
 
     // MARK: Hjelpere
 
-    private func poeng(for treff: DiscogsTreff, artist: String, album: String) -> Double {
+    private func poeng(for treff: DiscogsTreff, artist: String, album: String, format: String?) -> Double {
         var verdi: Double
         switch (artist.isEmpty, album.isEmpty) {
         case (false, false):
@@ -103,7 +105,7 @@ actor DiscogsKlient {
         case (true, true):
             verdi = 0
         }
-        if treff.format.contains(where: { $0.caseInsensitiveCompare("CD") == .orderedSame }) {
+        if let format, treff.format.contains(where: { $0.caseInsensitiveCompare(format) == .orderedSame }) {
             verdi += 0.05
         }
         return verdi
