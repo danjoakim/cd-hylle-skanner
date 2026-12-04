@@ -82,6 +82,10 @@ struct FunnDetaljVisning: View {
             terningseksjon(funn)
 
             if !funn.album.isEmpty {
+                KritikerSeksjon(plate: funn, aar: funn.treff?.aar)
+            }
+
+            if !funn.album.isEmpty {
                 samlingsseksjon(funn)
             }
 

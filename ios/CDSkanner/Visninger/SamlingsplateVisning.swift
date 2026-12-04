@@ -51,6 +51,8 @@ struct SamlingsplateVisning: View {
 
             TerningSeksjon(plate: plate)
 
+            KritikerSeksjon(plate: plate, aar: plate.aar)
+
             Section {
                 Button(role: .destructive) {
                     bekreftFjern = true
