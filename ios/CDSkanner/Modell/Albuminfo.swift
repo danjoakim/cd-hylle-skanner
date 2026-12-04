@@ -29,7 +29,7 @@ final class Albuminfolager {
 
     private let fil: URL = {
         let mappe = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return mappe.appendingPathComponent("albuminfo.json")
+        return mappe.appendingPathComponent("albuminfo-2.json")
     }()
 
     /// Hvor lenge en lagret omtale gjelder før den hentes på nytt.
@@ -45,6 +45,8 @@ final class Albuminfolager {
     func info(for releaseId: Int) -> Albuminfo? { alle[releaseId] }
 
     /// `discogs` er nil når det ikke er token. Da hentes bare Wikipedia-omtalen.
+    /// Wikipedia og Discogs hentes samtidig, og hver del vises så snart den kommer.
+    /// Discogs-oppslaget kan stå i kø bak andre oppslag, så omtalen skal ikke vente på det.
     func hent(releaseId: Int, masterId: Int?, discogs: DiscogsKlient?) async {
         if let lagret = alle[releaseId], Date().timeIntervalSince(lagret.hentet) < levetid { return }
         guard !henter.contains(releaseId) else { return }
@@ -52,31 +54,52 @@ final class Albuminfolager {
         feilet.remove(releaseId)
         defer { henter.remove(releaseId) }
 
-        async let omtale = try? Wikiklient.omtale(masterId: masterId, releaseId: releaseId)
+        enum Del {
+            case omtale(Wikiklient.Omtale?, lyktes: Bool)
+            case discogs(Utgavedetaljer?)
+        }
+
         var info = Albuminfo()
-        var discogsFeilet = false
-        if let discogs {
-            do {
-                let detaljer = try await discogs.utgave(releaseId)
-                info.sjangre = detaljer.genres ?? []
-                info.stiler = detaljer.styles ?? []
-                info.spor = (detaljer.tracklist ?? [])
-                    .filter { ($0.type_ ?? "track") == "track" }
-                    .map { Albuminfo.Spor(posisjon: $0.position ?? "", tittel: $0.title ?? "", varighet: $0.duration ?? "") }
-                info.merknader = Albuminfolager.rensMerknader(detaljer.notes)
-            } catch {
-                discogsFeilet = true
+        var noeLyktes = false
+        alle[releaseId] = info
+
+        await withTaskGroup(of: Del.self) { gruppe in
+            gruppe.addTask {
+                do {
+                    return .omtale(try await Wikiklient.omtale(masterId: masterId, releaseId: releaseId), lyktes: true)
+                } catch {
+                    return .omtale(nil, lyktes: false)
+                }
+            }
+            if let discogs {
+                gruppe.addTask { .discogs(try? await discogs.utgave(releaseId)) }
+            }
+            for await del in gruppe {
+                switch del {
+                case .omtale(let omtale, let lyktes):
+                    info.omtale = omtale
+                    noeLyktes = noeLyktes || lyktes
+                case .discogs(let detaljer):
+                    guard let detaljer else { continue }
+                    noeLyktes = true
+                    info.sjangre = detaljer.genres ?? []
+                    info.stiler = detaljer.styles ?? []
+                    info.spor = (detaljer.tracklist ?? [])
+                        .filter { ($0.type_ ?? "track") == "track" }
+                        .map { Albuminfo.Spor(posisjon: $0.position ?? "", tittel: $0.title ?? "", varighet: $0.duration ?? "") }
+                    info.merknader = Albuminfolager.rensMerknader(detaljer.notes)
+                }
+                alle[releaseId] = info
             }
         }
-        info.omtale = await omtale ?? nil
 
-        if discogsFeilet && info.omtale == nil {
+        if noeLyktes {
+            lagre()
+        } else {
             // Trolig ingen dekning. Prøv igjen neste gang platen åpnes.
+            alle[releaseId] = nil
             feilet.insert(releaseId)
-            return
         }
-        alle[releaseId] = info
-        lagre()
     }
 
     /// Discogs bruker koder som [a=Artist] og [l12345] i merknadene.

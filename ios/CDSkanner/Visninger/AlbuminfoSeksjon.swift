@@ -8,13 +8,19 @@ struct AlbuminfoSeksjon: View {
     @Environment(Albuminfolager.self) private var lager
     @Environment(Innstillinger.self) private var innstillinger
     @Environment(Skanner.self) private var skanner
-    @State private var visHeleOmtalen = false
     @State private var visSpor = false
 
     var body: some View {
         Group {
             if let info = lager.info(for: releaseId) {
-                if info.erTom {
+                if info.erTom && lager.henter.contains(releaseId) {
+                    Section("Om albumet") {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("Henter omtale …").foregroundStyle(.secondary)
+                        }
+                    }
+                } else if info.erTom {
                     Section("Om albumet") {
                         Text("Fant ingen omtale av dette albumet.")
                             .foregroundStyle(.secondary)
@@ -44,18 +50,17 @@ struct AlbuminfoSeksjon: View {
         if let omtale = info.omtale {
             Section {
                 Text(omtale.tekst)
-                    .lineLimit(visHeleOmtalen ? nil : 6)
-                    .onTapGesture { visHeleOmtalen.toggle() }
-                if let side = omtale.side {
-                    Link(destination: side) {
-                        Label(omtale.sprak == "no" ? "Les mer på Wikipedia" : "Les mer på engelsk Wikipedia",
-                              systemImage: "book")
-                    }
-                }
+                    .textSelection(.enabled)
             } header: {
                 Text("Om albumet")
             } footer: {
-                Text("Fra Wikipedia, artikkelen «\(omtale.tittel)». Teksten kan brukes fritt (CC BY-SA 4.0) når kilden oppgis.")
+                if let side = omtale.side {
+                    // Bygges som ferdig streng, så markdown-lenken tolkes.
+                    let kilde = omtale.sprak == "no" ? "Wikipedia" : "engelsk Wikipedia"
+                    Text(LocalizedStringKey("Kilde: [\(kilde), «\(omtale.tittel)»](\(side.absoluteString)), CC BY-SA 4.0."))
+                } else {
+                    Text("Kilde: Wikipedia, «\(omtale.tittel)», CC BY-SA 4.0.")
+                }
             }
         }
 

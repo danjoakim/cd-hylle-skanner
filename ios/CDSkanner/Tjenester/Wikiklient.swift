@@ -27,12 +27,17 @@ enum Wikiklient {
         guard let element else { return nil }
 
         let lenker = try await artikler(for: element)
-        for (sprak, nettsted) in [("no", "nowiki"), ("en", "enwiki")] {
-            if let tittel = lenker[nettsted], let omtale = try? await sammendrag(tittel: tittel, sprak: sprak) {
-                return omtale
-            }
-        }
-        return nil
+        async let norsk = innledning(lenker["nowiki"], sprak: "no")
+        async let engelsk = innledning(lenker["enwiki"], sprak: "en")
+        let (no, en) = await (norsk, engelsk)
+        // Norske albumartikler er ofte bare et par setninger. Da er den engelske mer nyttig.
+        if let no, no.tekst.count >= 400 || en == nil { return no }
+        return en ?? no
+    }
+
+    private static func innledning(_ tittel: String?, sprak: String) async -> Omtale? {
+        guard let tittel else { return nil }
+        return try? await hentInnledning(tittel: tittel, sprak: sprak)
     }
 
     // MARK: - Oppslag
@@ -77,30 +82,42 @@ enum Wikiklient {
         return (svar.entities?[element]?.sitelinks ?? [:]).mapValues(\.title)
     }
 
-    private static func sammendrag(tittel: String, sprak: String) async throws -> Omtale? {
-        let sti = tittel.replacingOccurrences(of: " ", with: "_")
-            .addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#"))) ?? tittel
-        guard let url = URL(string: "https://\(sprak).wikipedia.org/api/rest_v1/page/summary/\(sti)") else { return nil }
+    /// Hele innledningen til artikkelen (alt før første mellomtittel), som ren tekst.
+    private static func hentInnledning(tittel: String, sprak: String) async throws -> Omtale? {
+        var komponenter = URLComponents(string: "https://\(sprak).wikipedia.org/w/api.php")!
+        komponenter.queryItems = [
+            URLQueryItem(name: "action", value: "query"),
+            URLQueryItem(name: "prop", value: "extracts|info"),
+            URLQueryItem(name: "exintro", value: "1"),
+            URLQueryItem(name: "explaintext", value: "1"),
+            URLQueryItem(name: "inprop", value: "url"),
+            URLQueryItem(name: "redirects", value: "1"),
+            URLQueryItem(name: "titles", value: tittel),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "formatversion", value: "2"),
+        ]
         struct Svar: Decodable {
-            struct Lenker: Decodable {
-                struct Side: Decodable { let page: String? }
-                let desktop: Side?
+            struct Sporring: Decodable {
+                struct Side: Decodable {
+                    let title: String?
+                    let extract: String?
+                    let fullurl: String?
+                    let missing: Bool?
+                }
+                let pages: [Side]?
             }
-            let type: String?
-            let title: String?
-            let extract: String?
-            let content_urls: Lenker?
+            let query: Sporring?
         }
-        let svar = try JSONDecoder().decode(Svar.self, from: try await hent(url))
-        guard svar.type != "disambiguation",
-              let tekst = svar.extract?.trimmingCharacters(in: .whitespacesAndNewlines), !tekst.isEmpty
+        let svar = try JSONDecoder().decode(Svar.self, from: try await hent(komponenter.url!))
+        guard let side = svar.query?.pages?.first, side.missing != true,
+              let tekst = side.extract?.trimmingCharacters(in: .whitespacesAndNewlines), !tekst.isEmpty
         else { return nil }
-        return Omtale(tekst: tekst, tittel: svar.title ?? tittel, sprak: sprak,
-                      side: svar.content_urls?.desktop?.page.flatMap(URL.init(string:)))
+        return Omtale(tekst: tekst, tittel: side.title ?? tittel, sprak: sprak,
+                      side: side.fullurl.flatMap(URL.init(string:)))
     }
 
     private static func hent(_ url: URL) async throws -> Data {
-        var foresporsel = URLRequest(url: url, timeoutInterval: 20)
+        var foresporsel = URLRequest(url: url, timeoutInterval: 10)
         foresporsel.setValue(brukeragent, forHTTPHeaderField: "User-Agent")
         foresporsel.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, svar) = try await URLSession.shared.data(for: foresporsel)
