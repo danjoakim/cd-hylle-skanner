@@ -11,6 +11,25 @@ struct HovedVisning: View {
 
     @State private var visKamera = false
     @State private var visStrekkode = false
+    /// Hva som mangler når en knapp trykkes før innstillingene er fylt ut.
+    @State private var mangler: Mangler?
+
+    private enum Mangler: String, Identifiable {
+        case bildenokkel, discogs
+        var id: String { rawValue }
+        var tittel: String {
+            switch self {
+            case .bildenokkel: return "Mangler API-nøkkel"
+            case .discogs: return "Mangler Discogs-token"
+            }
+        }
+        var melding: String {
+            switch self {
+            case .bildenokkel: return "For å lese platene på bildet trenger appen en nøkkel til bildemodellen (Gemini eller Mistral)."
+            case .discogs: return "For å slå opp strekkoder trenger appen et Discogs-token. Du lager det gratis på discogs.com under Settings → Developers."
+            }
+        }
+    }
     @State private var visInnstillinger = false
     @State private var visOnskeliste = false
     @State private var bekreftNyOkt = false
@@ -166,6 +185,14 @@ struct HovedVisning: View {
                 }
                 .ignoresSafeArea()
             }
+            .alert(item: $mangler) { hva in
+                Alert(
+                    title: Text(hva.tittel),
+                    message: Text(hva.melding),
+                    primaryButton: .default(Text("Gå til innstillinger")) { visInnstillinger = true },
+                    secondaryButton: .cancel(Text("Ikke nå"))
+                )
+            }
             .fullScreenCover(isPresented: $visStrekkode) {
                 StrekkodeVisning()
             }
@@ -212,7 +239,9 @@ struct HovedVisning: View {
     private var handlingsknapper: some View {
         HStack(spacing: 10) {
             Button {
-                if kameraFinnes {
+                if !innstillinger.harBildeNokkel {
+                    mangler = .bildenokkel
+                } else if kameraFinnes {
                     visKamera = true
                 } else {
                     // Simulatoren har ikke kamera.
@@ -223,15 +252,17 @@ struct HovedVisning: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!innstillinger.harBildeNokkel)
 
             Button {
-                visStrekkode = true
+                if innstillinger.harDiscogs {
+                    visStrekkode = true
+                } else {
+                    mangler = .discogs
+                }
             } label: {
                 Label("Strekkode", systemImage: "barcode.viewfinder")
             }
             .buttonStyle(.bordered)
-            .disabled(!innstillinger.harDiscogs)
         }
         .controlSize(.large)
         .padding(.horizontal)
