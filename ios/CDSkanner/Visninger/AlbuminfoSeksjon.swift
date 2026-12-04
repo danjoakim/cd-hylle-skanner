@@ -22,16 +22,17 @@ struct AlbuminfoSeksjon: View {
                 } else {
                     innhold(info)
                 }
-            } else if lager.henter.contains(releaseId) {
+            } else if lager.feilet.contains(releaseId) && !lager.henter.contains(releaseId) {
+                Section("Om albumet") {
+                    Button("Fikk ikke hentet omtalen. Prøv igjen") { Task { await hent() } }
+                }
+            } else {
+                // Må alltid vise noe her: uten innhold blir .task under aldri kjørt.
                 Section("Om albumet") {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text("Henter omtale …").foregroundStyle(.secondary)
                     }
-                }
-            } else if lager.feilet.contains(releaseId) {
-                Section("Om albumet") {
-                    Button("Fikk ikke hentet omtalen. Prøv igjen") { Task { await hent() } }
                 }
             }
         }
