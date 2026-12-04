@@ -27,6 +27,8 @@ final class Innstillinger {
     var valuta: String
     /// Velges i hovedskjermen og lagres med en gang (se settFormat).
     private(set) var formatvalg: Formatvalg
+    /// Bippelyd når en strekkode leses (vibrasjonen kommer uansett).
+    var bippelyd: Bool
     var geminiNokkel: String
     var mistralNokkel: String
     var discogsToken: String
@@ -41,6 +43,7 @@ final class Innstillinger {
         mistralModell = lager.string(forKey: "mistralModell") ?? Innstillinger.standardMistralModell
         valuta = lager.string(forKey: "valuta") ?? "EUR"
         formatvalg = Formatvalg(rawValue: lager.string(forKey: "formatvalg") ?? "") ?? .alle
+        bippelyd = lager.object(forKey: "bippelyd") as? Bool ?? true
         geminiNokkel = Nokkelring.les("gemini")
         mistralNokkel = Nokkelring.les("mistral")
         discogsToken = Nokkelring.les("discogs")
@@ -56,6 +59,7 @@ final class Innstillinger {
         lager.set(geminiModell.trimmingCharacters(in: .whitespaces), forKey: "geminiModell")
         lager.set(mistralModell.trimmingCharacters(in: .whitespaces), forKey: "mistralModell")
         lager.set(valuta, forKey: "valuta")
+        lager.set(bippelyd, forKey: "bippelyd")
         Nokkelring.skriv(geminiNokkel, konto: "gemini")
         Nokkelring.skriv(mistralNokkel, konto: "mistral")
         Nokkelring.skriv(discogsToken, konto: "discogs")

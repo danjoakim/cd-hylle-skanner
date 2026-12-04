@@ -8,6 +8,7 @@ struct HovedVisning: View {
     @Environment(Onskeliste.self) private var onskeliste
 
     @State private var visKamera = false
+    @State private var visStrekkode = false
     @State private var visInnstillinger = false
     @State private var visOnskeliste = false
     @State private var bekreftNyOkt = false
@@ -161,6 +162,9 @@ struct HovedVisning: View {
                 }
                 .ignoresSafeArea()
             }
+            .fullScreenCover(isPresented: $visStrekkode) {
+                StrekkodeVisning()
+            }
             .sheet(isPresented: $visInnstillinger, onDismiss: {
                 skanner.innstillingerEndret()
             }) {
@@ -188,20 +192,30 @@ struct HovedVisning: View {
     }
 
     private var handlingsknapper: some View {
-        Button {
-            if kameraFinnes {
-                visKamera = true
-            } else {
-                // Simulatoren har ikke kamera.
-                visBildevelger = true
+        HStack(spacing: 10) {
+            Button {
+                if kameraFinnes {
+                    visKamera = true
+                } else {
+                    // Simulatoren har ikke kamera.
+                    visBildevelger = true
+                }
+            } label: {
+                Label(skanner.bilder.isEmpty ? "Ta bilde" : "Ta et bilde til", systemImage: "camera.fill")
+                    .frame(maxWidth: .infinity)
             }
-        } label: {
-            Label(skanner.bilder.isEmpty ? "Ta bilde" : "Ta et bilde til", systemImage: "camera.fill")
-                .frame(maxWidth: .infinity)
+            .buttonStyle(.borderedProminent)
+            .disabled(!innstillinger.harBildeNokkel)
+
+            Button {
+                visStrekkode = true
+            } label: {
+                Label("Strekkode", systemImage: "barcode.viewfinder")
+            }
+            .buttonStyle(.bordered)
+            .disabled(!innstillinger.harDiscogs)
         }
-        .buttonStyle(.borderedProminent)
         .controlSize(.large)
-        .disabled(!innstillinger.harBildeNokkel)
         .padding(.horizontal)
         .padding(.vertical, 10)
         .background(.bar)

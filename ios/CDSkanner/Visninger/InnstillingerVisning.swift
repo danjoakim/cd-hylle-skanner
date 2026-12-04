@@ -11,6 +11,7 @@ struct InnstillingerVisning: View {
     @State private var mistralModell = ""
     @State private var discogsToken = ""
     @State private var valuta = "EUR"
+    @State private var bippelyd = true
     @State private var lastet = false
 
     var body: some View {
@@ -73,6 +74,12 @@ struct InnstillingerVisning: View {
                 }
 
                 Section {
+                    Toggle("Bippelyd ved strekkode", isOn: $bippelyd)
+                } footer: {
+                    Text("Telefonen vibrerer uansett. Lyden følger lydløs-bryteren.")
+                }
+
+                Section {
                     Text("Nøklene lagres i nøkkelringen på telefonen og havner aldri i koden eller på GitHub.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -105,6 +112,7 @@ struct InnstillingerVisning: View {
         mistralModell = innstillinger.mistralModell
         discogsToken = innstillinger.discogsToken
         valuta = innstillinger.valuta
+        bippelyd = innstillinger.bippelyd
     }
 
     private func lagre() {
@@ -118,6 +126,7 @@ struct InnstillingerVisning: View {
         innstillinger.mistralModell = renset(mistralModell).isEmpty ? Innstillinger.standardMistralModell : renset(mistralModell)
         innstillinger.discogsToken = renset(discogsToken)
         innstillinger.valuta = valuta
+        innstillinger.bippelyd = bippelyd
         innstillinger.lagre()
     }
 }

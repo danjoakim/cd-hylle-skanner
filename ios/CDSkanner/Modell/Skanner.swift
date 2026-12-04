@@ -133,7 +133,39 @@ final class Skanner {
         return antall
     }
 
-    private func leggTilStrekkodefunn(_ resultat: Strekkodetreff, kode: String, pris: Pris?) {
+    /// Svar til live-skanneren for én strekkode.
+    enum Kodestatus: Equatable {
+        case soker(String)
+        case funnet(UUID)
+        case alleredeSkannet(String)
+        case ikkeFunnet(String)
+        case ingenToken
+        case feil(String)
+    }
+
+    /// Slår opp en kode fra live-skanneren. Prisen hentes etterpå, så svaret kommer raskt.
+    func slaOppSkannetKode(_ kode: String) async -> Kodestatus {
+        guard innstillinger.harDiscogs else { return .ingenToken }
+        let klient = discogsKlient()
+        do {
+            guard let resultat = try await klient.finnStrekkode(kode, format: innstillinger.formatvalg.discogsFormat) else {
+                return .ikkeFunnet(kode)
+            }
+            let id = leggTilStrekkodefunn(resultat, kode: kode, pris: nil)
+            lagre()
+            Task {
+                let pris = try? await klient.pris(releaseId: resultat.treff.releaseId)
+                oppdaterFunn(id) { $0.pris = pris }
+                lagre()
+            }
+            return .funnet(id)
+        } catch {
+            return .feil(error.localizedDescription)
+        }
+    }
+
+    @discardableResult
+    private func leggTilStrekkodefunn(_ resultat: Strekkodetreff, kode: String, pris: Pris?) -> UUID {
         let treff = resultat.treff
         let format = treff.format.first
 
@@ -142,7 +174,8 @@ final class Skanner {
             funn[i].antallGangerSett += 1
             funn[i].strekkode = kode
             funn[i].utgaverMedKoden = resultat.antallUtgaver
-            return
+            if let pris { funn[i].pris = pris }
+            return funn[i].id
         }
 
         // Platen er allerede funnet i hylla uten kode: gi den nøyaktig utgave.
@@ -153,7 +186,7 @@ final class Skanner {
             funn[i].strekkode = kode
             funn[i].utgaverMedKoden = resultat.antallUtgaver
             funn[i].lestFormat = format ?? funn[i].lestFormat
-            return
+            return funn[i].id
         }
 
         var nytt = Funn(lestArtist: treff.artist, lestAlbum: treff.album, sikkerhet: "høy", merknad: "", lestFormat: format)
@@ -163,6 +196,7 @@ final class Skanner {
         nytt.strekkode = kode
         nytt.utgaverMedKoden = resultat.antallUtgaver
         funn.append(nytt)
+        return nytt.id
     }
 
     // MARK: - Sammenslåing
