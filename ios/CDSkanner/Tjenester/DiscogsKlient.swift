@@ -1,0 +1,209 @@
+import Foundation
+
+enum DiscogsFeil: LocalizedError {
+    case http(Int, String)
+
+    var errorDescription: String? {
+        switch self {
+        case .http(let kode, let melding):
+            return "Discogs svarte med HTTP \(kode): \(melding)"
+        }
+    }
+}
+
+/// Discogs-oppslag. Discogs tillater 60 autentiserte kall i minuttet,
+/// så klienten venter litt over ett sekund mellom hvert kall.
+actor DiscogsKlient {
+    private let token: String
+    private let valuta: String
+    private var sisteKall = Date.distantPast
+    private let minsteIntervall: TimeInterval = 1.1
+
+    init(token: String, valuta: String) {
+        self.token = token
+        self.valuta = valuta
+    }
+
+    // MARK: Oppslag
+
+    /// Finner beste utgivelse for en artist/album-kombinasjon. CD-utgaver foretrekkes.
+    func finnUtgivelse(artist: String, album: String) async throws -> DiscogsTreff? {
+        let type = URLQueryItem(name: "type", value: "release")
+        let perSide = URLQueryItem(name: "per_page", value: "10")
+        var forsok: [[URLQueryItem]] = []
+
+        if !artist.isEmpty && !album.isEmpty {
+            forsok.append([type, perSide,
+                           URLQueryItem(name: "artist", value: artist),
+                           URLQueryItem(name: "release_title", value: album),
+                           URLQueryItem(name: "format", value: "CD")])
+            forsok.append([type, perSide,
+                           URLQueryItem(name: "artist", value: artist),
+                           URLQueryItem(name: "release_title", value: album)])
+        }
+        let fritekst = "\(artist) \(album)".trimmingCharacters(in: .whitespaces)
+        forsok.append([type, perSide, URLQueryItem(name: "q", value: fritekst)])
+
+        for sporring in forsok {
+            let data = try await hent("/database/search", sporring)
+            let resultater = (try? JSONDecoder().decode(Sokesvar.self, from: data))?.results ?? []
+            let kandidater = resultater.compactMap(DiscogsTreff.init(sokeresultat:))
+
+            let rangert = kandidater
+                .map { ($0, poeng(for: $0, artist: artist, album: album)) }
+                .max { $0.1 < $1.1 }
+
+            if let rangert, rangert.1 >= 0.6 {
+                return rangert.0
+            }
+        }
+        return nil
+    }
+
+    /// Når bare artisten kan leses: hent riktig stavemåte fra Discogs.
+    func finnArtist(_ navn: String) async throws -> String? {
+        let data = try await hent("/database/search", [
+            URLQueryItem(name: "type", value: "artist"),
+            URLQueryItem(name: "q", value: navn),
+            URLQueryItem(name: "per_page", value: "5"),
+        ])
+        let resultater = (try? JSONDecoder().decode(Sokesvar.self, from: data))?.results ?? []
+        let beste = resultater
+            .compactMap { $0.title }
+            .map { (Tekst.rensDiscogsNavn($0), Tekst.likhet($0, navn)) }
+            .max { $0.1 < $1.1 }
+        guard let beste, beste.1 >= 0.8 else { return nil }
+        return beste.0
+    }
+
+    /// Laveste pris for akkurat denne utgaven på Discogs Marketplace.
+    func pris(releaseId: Int) async throws -> Pris {
+        let data = try await hent("/marketplace/stats/\(releaseId)", [
+            URLQueryItem(name: "curr_abbr", value: valuta),
+        ])
+        let statistikk = try JSONDecoder().decode(Markedsstatistikk.self, from: data)
+        return Pris(
+            laveste: statistikk.lowest_price?.value,
+            valuta: statistikk.lowest_price?.currency ?? valuta,
+            antallTilSalgs: statistikk.num_for_sale
+        )
+    }
+
+    // MARK: Hjelpere
+
+    private func poeng(for treff: DiscogsTreff, artist: String, album: String) -> Double {
+        var verdi: Double
+        switch (artist.isEmpty, album.isEmpty) {
+        case (false, false):
+            verdi = 0.5 * Tekst.likhet(treff.artist, artist) + 0.5 * Tekst.likhet(treff.album, album)
+        case (false, true):
+            verdi = Tekst.likhet(treff.artist, artist)
+        case (true, false):
+            verdi = Tekst.likhet(treff.album, album)
+        case (true, true):
+            verdi = 0
+        }
+        if treff.format.contains(where: { $0.caseInsensitiveCompare("CD") == .orderedSame }) {
+            verdi += 0.05
+        }
+        return verdi
+    }
+
+    private func hent(_ sti: String, _ sporring: [URLQueryItem], forsok: Int = 0) async throws -> Data {
+        let vent = minsteIntervall - Date().timeIntervalSince(sisteKall)
+        if vent > 0 {
+            try await Task.sleep(nanoseconds: UInt64(vent * 1_000_000_000))
+        }
+        sisteKall = Date()
+
+        var komponenter = URLComponents(string: "https://api.discogs.com\(sti)")!
+        komponenter.queryItems = sporring
+        var foresporsel = URLRequest(url: komponenter.url!, timeoutInterval: 30)
+        foresporsel.setValue("Discogs token=\(token)", forHTTPHeaderField: "Authorization")
+        foresporsel.setValue("CDSkanner/2.0 +https://github.com/danjoakim/cd-hylle-skanner", forHTTPHeaderField: "User-Agent")
+        foresporsel.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, svar) = try await URLSession.shared.data(for: foresporsel)
+        let kode = (svar as? HTTPURLResponse)?.statusCode ?? 0
+
+        if kode == 429 && forsok < 2 {
+            try await Task.sleep(nanoseconds: 5_000_000_000)
+            return try await hent(sti, sporring, forsok: forsok + 1)
+        }
+        guard (200..<300).contains(kode) else {
+            throw DiscogsFeil.http(kode, HTTP.feiltekst(data))
+        }
+        return data
+    }
+}
+
+// MARK: - Discogs-JSON
+
+private struct Sokesvar: Decodable {
+    let results: [Sokeresultat]
+}
+
+struct Sokeresultat: Decodable {
+    let id: Int
+    let master_id: Int?
+    let title: String?
+    let year: String?
+    let country: String?
+    let format: [String]?
+    let thumb: String?
+    let cover_image: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, master_id, title, year, country, format, thumb, cover_image
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        master_id = try? c.decode(Int.self, forKey: .master_id)
+        title = try? c.decode(String.self, forKey: .title)
+        // Discogs leverer år som tekst, men vær tolerant for tall.
+        if let tekst = try? c.decode(String.self, forKey: .year) {
+            year = tekst
+        } else if let tall = try? c.decode(Int.self, forKey: .year) {
+            year = String(tall)
+        } else {
+            year = nil
+        }
+        country = try? c.decode(String.self, forKey: .country)
+        format = try? c.decode([String].self, forKey: .format)
+        thumb = try? c.decode(String.self, forKey: .thumb)
+        cover_image = try? c.decode(String.self, forKey: .cover_image)
+    }
+}
+
+private struct Markedsstatistikk: Decodable {
+    struct Belop: Decodable {
+        let value: Double?
+        let currency: String?
+    }
+    let lowest_price: Belop?
+    let num_for_sale: Int?
+}
+
+extension DiscogsTreff {
+    /// Discogs-titler har formen «Artist - Album».
+    init?(sokeresultat r: Sokeresultat) {
+        guard let tittel = r.title, !tittel.isEmpty else { return nil }
+        let deler = tittel.components(separatedBy: " - ")
+        let artist = deler.count > 1 ? deler[0] : ""
+        let album = deler.count > 1 ? deler.dropFirst().joined(separator: " - ") : tittel
+
+        self.init(
+            releaseId: r.id,
+            masterId: (r.master_id ?? 0) > 0 ? r.master_id : nil,
+            artist: Tekst.rensDiscogsNavn(artist),
+            album: album.trimmingCharacters(in: .whitespaces),
+            aar: (r.year?.isEmpty == false && r.year != "0") ? r.year : nil,
+            land: r.country,
+            format: r.format ?? [],
+            miniatyr: r.thumb.flatMap { $0.isEmpty ? nil : URL(string: $0) },
+            omslag: r.cover_image.flatMap { $0.isEmpty ? nil : URL(string: $0) }
+        )
+    }
+}

@@ -1,0 +1,312 @@
+import Foundation
+import Observation
+import UIKit
+
+/// Ett bilde i økten og hvor langt analysen har kommet.
+struct BildeJobb: Identifiable {
+    enum Tilstand: Equatable {
+        case venter
+        case analyserer
+        case ferdig(rygger: Int, uleselige: Int, lest: Int)
+        case feilet(String)
+    }
+
+    let id = UUID()
+    let miniatyr: UIImage?
+    var tilstand: Tilstand = .venter
+}
+
+/// Holder styr på en skanneøkt: bilder inn, funn ut.
+/// Funn fra flere bilder slås sammen, så du kan ta flere bilder fra ulike vinkler
+/// når gjenskinn gjør noen rygger uleselige.
+@MainActor
+@Observable
+final class Skanner {
+    private(set) var funn: [Funn] = []
+    private(set) var bilder: [BildeJobb] = []
+
+    private let innstillinger: Innstillinger
+    private var bildedata: [UUID: Data] = [:]
+    private var analyseko: [UUID] = []
+    private var analyserer = false
+    private var soker = false
+
+    private let fil: URL = {
+        let mappe = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return mappe.appendingPathComponent("okt.json")
+    }()
+
+    init(innstillinger: Innstillinger) {
+        self.innstillinger = innstillinger
+        if let data = try? Data(contentsOf: fil),
+           let lagret = try? JSONDecoder().decode([Funn].self, from: data) {
+            funn = lagret.map { f in
+                var kopi = f
+                if kopi.status == .soker { kopi.status = .venter }
+                return kopi
+            }
+        }
+        startDiscogs()
+    }
+
+    // MARK: - Bilder
+
+    func leggTil(_ nyeBilder: [UIImage]) {
+        for bilde in nyeBilder {
+            guard let data = Bildeforberedelse.jpeg(bilde) else { continue }
+            let jobb = BildeJobb(miniatyr: bilde.preparingThumbnail(of: CGSize(width: 200, height: 200)))
+            bilder.append(jobb)
+            bildedata[jobb.id] = data
+            analyseko.append(jobb.id)
+        }
+        startAnalyse()
+    }
+
+    func provIgjen(_ id: UUID) {
+        guard bildedata[id] != nil, !analyseko.contains(id) else { return }
+        oppdaterBilde(id) { $0.tilstand = .venter }
+        analyseko.append(id)
+        startAnalyse()
+    }
+
+    private func startAnalyse() {
+        guard !analyserer, !analyseko.isEmpty else { return }
+        analyserer = true
+        Task { await kjorAnalyseko() }
+    }
+
+    private func kjorAnalyseko() async {
+        while !analyseko.isEmpty {
+            let id = analyseko.removeFirst()
+            guard let data = bildedata[id] else { continue }
+            oppdaterBilde(id) { $0.tilstand = .analyserer }
+
+            do {
+                let klient = try innstillinger.lagBildeklient()
+                let svar = try await klient.analyser(jpeg: data)
+                bildedata[id] = nil
+                slaSammen(svar.plater)
+                let lest = svar.plater.count
+                let uleselige = svar.uleselige ?? 0
+                let rygger = max(svar.ryggerSett ?? 0, lest + uleselige)
+                oppdaterBilde(id) { $0.tilstand = .ferdig(rygger: rygger, uleselige: uleselige, lest: lest) }
+            } catch {
+                oppdaterBilde(id) { $0.tilstand = .feilet(error.localizedDescription) }
+            }
+            lagre()
+            startDiscogs()
+        }
+        analyserer = false
+    }
+
+    // MARK: - Sammenslåing
+
+    private func slaSammen(_ plater: [ModellPlate]) {
+        for plate in plater {
+            let artist = plate.artist
+            let album = plate.album
+            if artist.isEmpty && album.isEmpty { continue }
+            if album.isEmpty && Tekst.normaliser(artist) == "ukjent" { continue }
+
+            if let i = funn.firstIndex(where: { erSamme($0, artist: artist, album: album) }) {
+                funn[i].antallGangerSett += 1
+                // Et nytt bilde kan ha lest albumtittelen som manglet.
+                if funn[i].lestAlbum.isEmpty, !album.isEmpty, funn[i].treff == nil {
+                    funn[i].lestAlbum = album
+                    funn[i].status = .venter
+                }
+                if Funn.sikkerhetsrang(plate.sikkerhet) > Funn.sikkerhetsrang(funn[i].sikkerhet) {
+                    funn[i].sikkerhet = plate.sikkerhet
+                    funn[i].merknad = plate.merknad
+                }
+            } else {
+                funn.append(Funn(lestArtist: artist, lestAlbum: album, sikkerhet: plate.sikkerhet, merknad: plate.merknad))
+            }
+        }
+    }
+
+    private func erSamme(_ f: Funn, artist: String, album: String) -> Bool {
+        func albumLik() -> Bool {
+            max(Tekst.likhet(f.lestAlbum, album), Tekst.likhet(f.album, album)) >= 0.85
+        }
+
+        if artist.isEmpty || f.lestArtist.isEmpty {
+            guard !album.isEmpty, !f.lestAlbum.isEmpty else { return false }
+            return albumLik()
+        }
+
+        let artistLik = max(Tekst.likhet(f.lestArtist, artist), Tekst.likhet(f.artist, artist)) >= 0.88
+        guard artistLik else { return false }
+        if album.isEmpty || f.lestAlbum.isEmpty { return true }
+        return albumLik()
+    }
+
+    /// Samme Discogs-utgivelse (eller master) funnet via to ulike lesninger: slå dem sammen.
+    private func slaSammenDuplikat(_ id: UUID) {
+        guard let i = funn.firstIndex(where: { $0.id == id }), let treff = funn[i].treff else { return }
+        let duplikat = funn.firstIndex { annen in
+            guard annen.id != id, let annetTreff = annen.treff else { return false }
+            if annetTreff.releaseId == treff.releaseId { return true }
+            if let a = annetTreff.masterId, let b = treff.masterId { return a == b }
+            return false
+        }
+        guard let j = duplikat else { return }
+        funn[j].antallGangerSett += funn[i].antallGangerSett
+        funn.remove(at: i)
+    }
+
+    // MARK: - Discogs
+
+    /// Kalles når innstillingene er lagret, f.eks. etter at Discogs-token er lagt inn.
+    func innstillingerEndret() {
+        for i in funn.indices where funn[i].status == .ingenToken || funn[i].status == .feil {
+            funn[i].status = .venter
+        }
+        startDiscogs()
+        startAnalyse()
+    }
+
+    private func startDiscogs() {
+        guard !soker else { return }
+        guard funn.contains(where: { $0.status == .venter }) else { return }
+        guard innstillinger.harDiscogs else {
+            for i in funn.indices where funn[i].status == .venter {
+                funn[i].status = .ingenToken
+            }
+            return
+        }
+
+        soker = true
+        let klient = DiscogsKlient(token: innstillinger.discogsToken, valuta: innstillinger.valuta)
+        Task { await kjorDiscogs(klient) }
+    }
+
+    private func kjorDiscogs(_ klient: DiscogsKlient) async {
+        while let f = funn.first(where: { $0.status == .venter }) {
+            let id = f.id
+            oppdaterFunn(id) { $0.status = .soker }
+
+            do {
+                if f.lestAlbum.isEmpty {
+                    let navn = try await klient.finnArtist(f.lestArtist)
+                    oppdaterFunn(id) {
+                        $0.korrigertArtist = navn
+                        $0.status = navn == nil ? .ikkeFunnet : .bareArtist
+                    }
+                } else if let treff = try await klient.finnUtgivelse(artist: f.lestArtist, album: f.lestAlbum) {
+                    oppdaterFunn(id) {
+                        $0.treff = treff
+                        $0.status = .funnet
+                    }
+                    slaSammenDuplikat(id)
+                    if funn.contains(where: { $0.id == id }) {
+                        let pris = try? await klient.pris(releaseId: treff.releaseId)
+                        oppdaterFunn(id) { $0.pris = pris }
+                    }
+                } else {
+                    oppdaterFunn(id) { $0.status = .ikkeFunnet }
+                }
+            } catch {
+                oppdaterFunn(id) { $0.status = .feil }
+            }
+            lagre()
+        }
+        soker = false
+    }
+
+    // MARK: - Redigering og økt
+
+    func fjern(_ id: UUID) {
+        funn.removeAll { $0.id == id }
+        lagre()
+    }
+
+    func nyOkt() {
+        funn = []
+        bilder = []
+        bildedata = [:]
+        analyseko = []
+        lagre()
+    }
+
+    var harAktivitet: Bool { analyserer || soker }
+
+    /// Råd til brukeren basert på hvordan bildene gikk.
+    var hint: String? {
+        var uleselige = 0
+        var feilet = 0
+        var sisteFeil: String?
+        for jobb in bilder {
+            switch jobb.tilstand {
+            case .ferdig(_, let u, _): uleselige += u
+            case .feilet(let melding):
+                feilet += 1
+                sisteFeil = melding
+            default: break
+            }
+        }
+        if feilet > 0, let sisteFeil {
+            let antall = feilet == 1 ? "Ett bilde" : "\(feilet) bilder"
+            return "\(antall) feilet. Trykk på bildet for å prøve igjen. \(sisteFeil)"
+        }
+        if uleselige > 0 {
+            let antall = uleselige == 1 ? "1 rygg" : "\(uleselige) rygger"
+            return "\(antall) kunne ikke leses. Ta et bilde til fra en litt annen vinkel, uten blits."
+        }
+        return nil
+    }
+
+    /// Listen som tekst, til deling eller eksport (semikolonseparert, åpnes i Excel/Numbers).
+    var delbarTekst: String {
+        var linjer = ["Artist;Album;År;Laveste pris;Discogs"]
+        for f in funn {
+            let felt = [
+                f.artist,
+                f.album,
+                f.treff?.aar ?? "",
+                f.pris?.tekst ?? "",
+                f.treff?.side?.absoluteString ?? "",
+            ].map { $0.replacingOccurrences(of: ";", with: ",") }
+            linjer.append(felt.joined(separator: ";"))
+        }
+        return linjer.joined(separator: "\n")
+    }
+
+    // MARK: - Hjelpere
+
+    private func oppdaterBilde(_ id: UUID, _ endring: (inout BildeJobb) -> Void) {
+        guard let i = bilder.firstIndex(where: { $0.id == id }) else { return }
+        endring(&bilder[i])
+    }
+
+    private func oppdaterFunn(_ id: UUID, _ endring: (inout Funn) -> Void) {
+        guard let i = funn.firstIndex(where: { $0.id == id }) else { return }
+        endring(&funn[i])
+    }
+
+    private func lagre() {
+        try? FileManager.default.createDirectory(at: fil.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(funn) {
+            try? data.write(to: fil, options: .atomic)
+        }
+    }
+}
+
+enum Bildeforberedelse {
+    /// Skalerer ned til maks 2560 px på lengste side. Det holder for å lese ryggene,
+    /// og gjør opplastingen over mobilnett raskere.
+    static func jpeg(_ bilde: UIImage, maksSide: CGFloat = 2560, kvalitet: CGFloat = 0.8) -> Data? {
+        let storrelse = bilde.size
+        guard storrelse.width > 0, storrelse.height > 0 else { return nil }
+        let skala = min(1, maksSide / max(storrelse.width, storrelse.height))
+        let ny = CGSize(width: (storrelse.width * skala).rounded(), height: (storrelse.height * skala).rounded())
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let tegner = UIGraphicsImageRenderer(size: ny, format: format)
+        let skalert = tegner.image { _ in
+            bilde.draw(in: CGRect(origin: .zero, size: ny))
+        }
+        return skalert.jpegData(compressionQuality: kvalitet)
+    }
+}

@@ -1,16 +1,23 @@
 .env
 .venv/
 __pycache__/
+*.pyc
 .DS_Store
 
-# Ignore all images by default
+# OCR-modeller fra EasyOCR-prototypen (store, lastes ned automatisk)
+.easyocr_models/
+
+# Bilder ignoreres, men testbilder kan legges i bilder/test/
 bilder/
-
-# Ignore OCR cache (contains extracted text + local paths)
-ocr_cache.json
-
-# ...but keep any test images committed
 !bilder/test/
 !bilder/test/**
-!bilder/testbilder/
-!bilder/testbilder/**
+ocr_cache.json
+
+# Resultater fra tools/sammenlign_modeller.py
+tools/resultater/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
