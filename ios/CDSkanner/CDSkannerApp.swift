@@ -10,6 +10,7 @@ struct CDSkannerApp: App {
     @State private var vurderinger = Vurderinger()
 
     init() {
+        Skrift.settOpp()
         let innstillinger = Innstillinger()
         _innstillinger = State(initialValue: innstillinger)
         _onskeliste = State(initialValue: Onskeliste())
