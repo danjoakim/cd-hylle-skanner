@@ -7,6 +7,7 @@ struct HovedVisning: View {
     @Environment(Innstillinger.self) private var innstillinger
     @Environment(Onskeliste.self) private var onskeliste
     @Environment(Samling.self) private var samling
+    @Environment(Vurderinger.self) private var vurderinger
 
     @State private var visKamera = false
     @State private var visStrekkode = false
@@ -75,7 +76,8 @@ struct HovedVisning: View {
                     Section {
                         ForEach(onsketreff) { funn in
                             NavigationLink(value: funn.id) {
-                                FunnRad(funn: funn, erOnsket: true, visFormat: visFormat, eier: samling.eierstatus(for: funn))
+                                FunnRad(funn: funn, erOnsket: true, visFormat: visFormat, eier: samling.eierstatus(for: funn),
+                                        terning: vurderinger.terning(for: funn))
                             }
                         }
                     } header: {
@@ -94,7 +96,7 @@ struct HovedVisning: View {
                         ForEach(sorterteFunn) { funn in
                             NavigationLink(value: funn.id) {
                                 FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: visFormat,
-                                        eier: samling.eierstatus(for: funn))
+                                        eier: samling.eierstatus(for: funn), terning: vurderinger.terning(for: funn))
                             }
                             .swipeActions {
                                 Button("Fjern", role: .destructive) {
@@ -320,6 +322,7 @@ struct FunnRad: View {
     let erOnsket: Bool
     var visFormat = false
     var eier: Eierstatus = .nei
+    var terning: Int?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -348,6 +351,13 @@ struct FunnRad: View {
             }
 
             Spacer(minLength: 0)
+
+            if let terning {
+                Image(systemName: "die.face.\(terning).fill")
+                    .font(.title3)
+                    .foregroundStyle(Color.aksent)
+                    .accessibilityLabel("Terningkast \(terning)")
+            }
 
             if erOnsket {
                 Image(systemName: "star.fill")

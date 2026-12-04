@@ -7,6 +7,7 @@ struct CDSkannerApp: App {
     @State private var onskeliste: Onskeliste
     @State private var skanner: Skanner
     @State private var samling = Samling()
+    @State private var vurderinger = Vurderinger()
 
     init() {
         let innstillinger = Innstillinger()
@@ -23,6 +24,7 @@ struct CDSkannerApp: App {
                 .environment(onskeliste)
                 .environment(skanner)
                 .environment(samling)
+                .environment(vurderinger)
         }
     }
 }

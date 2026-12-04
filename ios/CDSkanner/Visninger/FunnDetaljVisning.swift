@@ -7,6 +7,7 @@ struct FunnDetaljVisning: View {
     @Environment(Onskeliste.self) private var onskeliste
     @Environment(Samling.self) private var samling
     @Environment(Innstillinger.self) private var innstillinger
+    @Environment(Vurderinger.self) private var vurderinger
     @State private var jobber = false
     @State private var beskjed: String?
     @Environment(\.dismiss) private var lukk
@@ -74,6 +75,8 @@ struct FunnDetaljVisning: View {
                 }
             }
 
+            terningseksjon(funn)
+
             if let treff = funn.treff, innstillinger.harDiscogs {
                 samlingsseksjon(funn, treff)
             }
@@ -115,6 +118,47 @@ struct FunnDetaljVisning: View {
         }
         .navigationTitle(funn.album.isEmpty ? funn.artist : funn.album)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func terningseksjon(_ funn: Funn) -> some View {
+        let valgt = vurderinger.terning(for: funn)
+        return Section {
+            HStack(spacing: 0) {
+                ForEach(1...6, id: \.self) { verdi in
+                    Button {
+                        vurderinger.settTerning(verdi, for: funn)
+                    } label: {
+                        Image(systemName: verdi == valgt ? "die.face.\(verdi).fill" : "die.face.\(verdi)")
+                            .font(.system(size: 34))
+                            .foregroundStyle(verdi == valgt ? Color.aksent : Color.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Terningkast \(verdi)")
+                    .accessibilityAddTraits(verdi == valgt ? .isSelected : [])
+                }
+            }
+            NavigationLink {
+                AnmeldelseVisning(funn: funn)
+            } label: {
+                let tekst = vurderinger.vurdering(for: funn)?.kommentar ?? ""
+                if tekst.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Label("Skriv anmeldelse", systemImage: "square.and.pencil")
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(tekst)
+                            .lineLimit(4)
+                        Text("Les eller rediger anmeldelsen")
+                            .font(.footnote)
+                            .foregroundStyle(Color.aksent)
+                    }
+                }
+            }
+        } header: {
+            Text("Din terning og anmeldelse")
+        } footer: {
+            Text("Gjelder albumet, uansett utgave. Trykk på samme terning igjen for å fjerne den.")
+        }
     }
 
     @ViewBuilder
