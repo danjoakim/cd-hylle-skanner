@@ -5,6 +5,10 @@ struct FunnDetaljVisning: View {
 
     @Environment(Skanner.self) private var skanner
     @Environment(Onskeliste.self) private var onskeliste
+    @Environment(Samling.self) private var samling
+    @Environment(Innstillinger.self) private var innstillinger
+    @State private var jobber = false
+    @State private var beskjed: String?
     @Environment(\.dismiss) private var lukk
 
     var body: some View {
@@ -70,6 +74,10 @@ struct FunnDetaljVisning: View {
                 }
             }
 
+            if let treff = funn.treff, innstillinger.harDiscogs {
+                samlingsseksjon(funn, treff)
+            }
+
             if funn.strekkode == nil {
                 Section("Lest fra ryggen") {
                     LabeledContent("Artist", value: funn.lestArtist.isEmpty ? "–" : funn.lestArtist)
@@ -107,6 +115,67 @@ struct FunnDetaljVisning: View {
         }
         .navigationTitle(funn.album.isEmpty ? funn.artist : funn.album)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func samlingsseksjon(_ funn: Funn, _ treff: DiscogsTreff) -> some View {
+        Section {
+            switch samling.eierstatus(for: funn) {
+            case .harUtgaven:
+                Label("Denne utgaven er i samlingen din", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(Color.aksent)
+            case .harAlbumet:
+                Label("Du har albumet i en annen utgave", systemImage: "exclamationmark.circle.fill")
+                    .foregroundStyle(Color.aksent)
+                leggISamlingKnapp(treff)
+            case .nei:
+                leggISamlingKnapp(treff)
+            }
+            Button {
+                utfor("Lagt i ønskelisten på Discogs") {
+                    try await samling.leggIOnskeliste(treff, med: skanner.discogsKlient())
+                }
+            } label: {
+                Label("Legg i ønskelisten på Discogs", systemImage: "heart")
+            }
+            .disabled(jobber)
+            if let beskjed {
+                Text(beskjed)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Discogs-samlingen")
+        } footer: {
+            if let bruker = samling.brukernavn {
+                Text("Kontoen \(bruker).")
+            }
+        }
+    }
+
+    private func leggISamlingKnapp(_ treff: DiscogsTreff) -> some View {
+        Button {
+            utfor("Lagt i samlingen") {
+                try await samling.leggTil(treff, med: skanner.discogsKlient())
+            }
+        } label: {
+            Label("Legg i samlingen", systemImage: "plus.circle")
+        }
+        .disabled(jobber)
+    }
+
+    private func utfor(_ ferdigtekst: String, _ handling: @escaping () async throws -> Void) {
+        jobber = true
+        beskjed = nil
+        Task {
+            do {
+                try await handling()
+                beskjed = ferdigtekst
+            } catch {
+                beskjed = "Det gikk ikke: \(error.localizedDescription)"
+            }
+            jobber = false
+        }
     }
 
     private func statusforklaring(_ funn: Funn) -> String {

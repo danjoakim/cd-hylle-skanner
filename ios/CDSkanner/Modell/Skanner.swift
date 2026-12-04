@@ -391,8 +391,8 @@ final class Skanner {
 
     // MARK: - Hjelpere
 
-    /// Én felles klient, så strekkodeoppslag og vanlige søk deler samme kø mot Discogs.
-    private func discogsKlient() -> DiscogsKlient {
+    /// Én felles klient, så alle Discogs-kall i appen deler samme kø.
+    func discogsKlient() -> DiscogsKlient {
         if let discogs { return discogs }
         let ny = DiscogsKlient(token: innstillinger.discogsToken, valuta: innstillinger.valuta)
         discogs = ny

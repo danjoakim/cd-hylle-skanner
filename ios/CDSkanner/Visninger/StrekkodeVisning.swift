@@ -6,11 +6,16 @@ struct StrekkodeVisning: View {
     @Environment(Skanner.self) private var skanner
     @Environment(Innstillinger.self) private var innstillinger
     @Environment(Onskeliste.self) private var onskeliste
+    @Environment(Samling.self) private var samling
     @Environment(\.dismiss) private var lukk
 
     @State private var sisteStatus: Skanner.Kodestatus?
     @State private var skannetIRunden: [String] = []
     @State private var sisteKode: (kode: String, tid: Date)?
+    /// Beskjed om samlingen under resultatet, f.eks. «Du har denne fra før».
+    @State private var samlingsbeskjed: (tekst: String, erVarsel: Bool)?
+    /// For når du kommer hjem og vil bippe nye plater rett inn i Discogs-samlingen.
+    @AppStorage("leggRettISamling") private var leggRettISamling = false
 
     private var stottes: Bool {
         DataScannerViewController.isSupported && DataScannerViewController.isAvailable
@@ -45,6 +50,13 @@ struct StrekkodeVisning: View {
                         .padding(.vertical, 8)
                         .background(.ultraThinMaterial, in: Capsule())
                 }
+                if samling.erKoblet {
+                    Toggle("Legg rett i samlingen", isOn: $leggRettISamling)
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
                 Spacer()
                 if let sisteStatus {
                     resultatkort(sisteStatus)
@@ -71,15 +83,47 @@ struct StrekkodeVisning: View {
         Bipper.delt.bipp(medLyd: innstillinger.bippelyd)
         skannetIRunden.append(kode)
         sisteStatus = .soker(kode)
+        samlingsbeskjed = nil
 
         Task {
             let status = await skanner.slaOppSkannetKode(kode)
-            if case .funnet = status {} else {
+            let beskjed = await sjekkSamlingen(status)
+            if case .funnet = status {
+                if beskjed?.erVarsel == true { Bipper.delt.advarsel() }
+            } else {
                 Bipper.delt.advarsel()
             }
             // Vis bare svaret hvis det fortsatt er den siste koden.
             if sisteKode?.kode == kode {
                 sisteStatus = status
+                samlingsbeskjed = beskjed
+            }
+        }
+    }
+
+    /// Dublettsjekk mot Discogs-samlingen, og eventuelt legg platen rett inn.
+    private func sjekkSamlingen(_ status: Skanner.Kodestatus) async -> (tekst: String, erVarsel: Bool)? {
+        guard samling.erKoblet,
+              case .funnet(let id) = status,
+              let funn = skanner.funn.first(where: { $0.id == id }),
+              let treff = funn.treff
+        else { return nil }
+
+        switch samling.eierstatus(for: funn) {
+        case .harUtgaven:
+            return ("Du har denne fra før", true)
+        case .harAlbumet:
+            if leggRettISamling {
+                return ("Du har albumet i en annen utgave. Ikke lagt inn.", true)
+            }
+            return ("Du har albumet i en annen utgave", true)
+        case .nei:
+            guard leggRettISamling else { return nil }
+            do {
+                try await samling.leggTil(treff, med: skanner.discogsKlient())
+                return ("Lagt i Discogs-samlingen", false)
+            } catch {
+                return ("Kunne ikke legge i samlingen: \(error.localizedDescription)", true)
             }
         }
     }
@@ -94,10 +138,18 @@ struct StrekkodeVisning: View {
                     Text("Slår opp \(kode) på Discogs …")
                 }
             case .funnet(let id):
-                if let funn = skanner.funn.first(where: { $0.id == id }) {
-                    FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: true)
-                } else {
-                    Text("Lagt i listen")
+                VStack(alignment: .leading, spacing: 8) {
+                    if let funn = skanner.funn.first(where: { $0.id == id }) {
+                        FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: true)
+                    } else {
+                        Text("Lagt i listen")
+                    }
+                    if let samlingsbeskjed {
+                        Label(samlingsbeskjed.tekst,
+                              systemImage: samlingsbeskjed.erVarsel ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(samlingsbeskjed.erVarsel ? Color.aksent : Color(red: 0.184, green: 0.42, blue: 0.31))
+                    }
                 }
             case .alleredeSkannet:
                 Label("Allerede skannet", systemImage: "checkmark.circle")

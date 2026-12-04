@@ -144,7 +144,49 @@ actor DiscogsKlient {
         return verdi
     }
 
-    private func hent(_ sti: String, _ sporring: [URLQueryItem], forsok: Int = 0) async throws -> Data {
+    // MARK: Samling og ønskeliste (krever token for kontoen det gjelder)
+
+    /// Brukernavnet til den som eier tokenet.
+    func brukernavn() async throws -> String {
+        let data = try await hent("/oauth/identity", [])
+        return try JSONDecoder().decode(Identitet.self, from: data).username
+    }
+
+    /// Alle utgivelser i samlingen (mappe 0 = «All»), 100 per side.
+    func hentSamling(bruker: String) async throws -> [Samlingselement] {
+        var alle: [Samlingselement] = []
+        var side = 1
+        var antallSider = 1
+        repeat {
+            let data = try await hent("/users/\(stikomponent(bruker))/collection/folders/0/releases", [
+                URLQueryItem(name: "per_page", value: "100"),
+                URLQueryItem(name: "page", value: String(side)),
+            ])
+            let svar = try JSONDecoder().decode(Samlingsside.self, from: data)
+            alle += svar.releases.map {
+                Samlingselement(releaseId: $0.id, masterId: ($0.basic_information?.master_id ?? 0) > 0 ? $0.basic_information?.master_id : nil)
+            }
+            antallSider = svar.pagination?.pages ?? 1
+            side += 1
+        } while side <= antallSider
+        return alle
+    }
+
+    /// Legger utgivelsen i samlingen, i mappen «Uncategorized» (1).
+    func leggISamling(bruker: String, releaseId: Int) async throws {
+        _ = try await hent("/users/\(stikomponent(bruker))/collection/folders/1/releases/\(releaseId)", [], metode: "POST")
+    }
+
+    /// Legger utgivelsen i ønskelisten (wantlist) på Discogs.
+    func leggIOnskeliste(bruker: String, releaseId: Int) async throws {
+        _ = try await hent("/users/\(stikomponent(bruker))/wants/\(releaseId)", [], metode: "PUT")
+    }
+
+    private func stikomponent(_ tekst: String) -> String {
+        tekst.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? tekst
+    }
+
+    private func hent(_ sti: String, _ sporring: [URLQueryItem], metode: String = "GET", forsok: Int = 0) async throws -> Data {
         let start = max(Date(), nesteLedige)
         nesteLedige = start.addingTimeInterval(minsteIntervall)
         let vent = start.timeIntervalSinceNow
@@ -153,8 +195,9 @@ actor DiscogsKlient {
         }
 
         var komponenter = URLComponents(string: "https://api.discogs.com\(sti)")!
-        komponenter.queryItems = sporring
+        komponenter.queryItems = sporring.isEmpty ? nil : sporring
         var foresporsel = URLRequest(url: komponenter.url!, timeoutInterval: 30)
+        foresporsel.httpMethod = metode
         foresporsel.setValue("Discogs token=\(token)", forHTTPHeaderField: "Authorization")
         foresporsel.setValue("CDSkanner/2.0 +https://github.com/danjoakim/cd-hylle-skanner", forHTTPHeaderField: "User-Agent")
         foresporsel.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -164,7 +207,7 @@ actor DiscogsKlient {
 
         if kode == 429 && forsok < 2 {
             try await Task.sleep(nanoseconds: 5_000_000_000)
-            return try await hent(sti, sporring, forsok: forsok + 1)
+            return try await hent(sti, sporring, metode: metode, forsok: forsok + 1)
         }
         guard (200..<300).contains(kode) else {
             throw DiscogsFeil.http(kode, HTTP.feiltekst(data))
@@ -174,6 +217,30 @@ actor DiscogsKlient {
 }
 
 // MARK: - Discogs-JSON
+
+struct Samlingselement: Codable, Hashable {
+    let releaseId: Int
+    let masterId: Int?
+}
+
+private struct Identitet: Decodable {
+    let username: String
+}
+
+private struct Samlingsside: Decodable {
+    struct Sideinfo: Decodable {
+        let pages: Int?
+    }
+    struct Utgivelse: Decodable {
+        struct Grunninfo: Decodable {
+            let master_id: Int?
+        }
+        let id: Int
+        let basic_information: Grunninfo?
+    }
+    let pagination: Sideinfo?
+    let releases: [Utgivelse]
+}
 
 private struct Sokesvar: Decodable {
     let results: [Sokeresultat]

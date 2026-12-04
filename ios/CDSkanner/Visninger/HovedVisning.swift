@@ -6,6 +6,7 @@ struct HovedVisning: View {
     @Environment(Skanner.self) private var skanner
     @Environment(Innstillinger.self) private var innstillinger
     @Environment(Onskeliste.self) private var onskeliste
+    @Environment(Samling.self) private var samling
 
     @State private var visKamera = false
     @State private var visStrekkode = false
@@ -65,7 +66,7 @@ struct HovedVisning: View {
                         if let hint = skanner.hint {
                             Text(hint)
                                 .font(.footnote)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Color.aksent)
                         }
                     }
                 }
@@ -74,7 +75,7 @@ struct HovedVisning: View {
                     Section {
                         ForEach(onsketreff) { funn in
                             NavigationLink(value: funn.id) {
-                                FunnRad(funn: funn, erOnsket: true, visFormat: visFormat)
+                                FunnRad(funn: funn, erOnsket: true, visFormat: visFormat, eier: samling.eierstatus(for: funn))
                             }
                         }
                     } header: {
@@ -92,7 +93,8 @@ struct HovedVisning: View {
                     Section("Funnet (\(skanner.funn.count))") {
                         ForEach(sorterteFunn) { funn in
                             NavigationLink(value: funn.id) {
-                                FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: visFormat)
+                                FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: visFormat,
+                                        eier: samling.eierstatus(for: funn))
                             }
                             .swipeActions {
                                 Button("Fjern", role: .destructive) {
@@ -167,12 +169,14 @@ struct HovedVisning: View {
             }
             .sheet(isPresented: $visInnstillinger, onDismiss: {
                 skanner.innstillingerEndret()
+                Task { await oppdaterSamling(tving: true) }
             }) {
                 InnstillingerVisning()
             }
             .sheet(isPresented: $visOnskeliste) {
                 OnskelisteVisning()
             }
+            .task { await oppdaterSamling(tving: false) }
             .photosPicker(isPresented: $visBildevelger, selection: $valgteBilder, maxSelectionCount: 10, matching: .images)
             .onChange(of: valgteBilder) { _, nye in
                 guard !nye.isEmpty else { return }
@@ -189,6 +193,18 @@ struct HovedVisning: View {
                 }
             }
         }
+    }
+
+    /// Henter Discogs-samlingen ved oppstart (høyst én gang i timen) og etter endrede innstillinger.
+    private func oppdaterSamling(tving: Bool) async {
+        guard innstillinger.harDiscogs else {
+            samling.glem()
+            return
+        }
+        if !tving, let sist = samling.sistOppdatert, Date().timeIntervalSince(sist) < 3600 {
+            return
+        }
+        await samling.oppdater(med: skanner.discogsKlient())
     }
 
     private var handlingsknapper: some View {
@@ -303,6 +319,7 @@ struct FunnRad: View {
     let funn: Funn
     let erOnsket: Bool
     var visFormat = false
+    var eier: Eierstatus = .nei
 
     var body: some View {
         HStack(spacing: 12) {
@@ -366,9 +383,20 @@ struct FunnRad: View {
             if visFormat, let merke = funn.formatmerke {
                 Text("· \(merke)")
             }
+            switch eier {
+            case .harUtgaven:
+                Text("· Har fra før")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.aksent)
+            case .harAlbumet:
+                Text("· Har albumet")
+                    .foregroundStyle(Color.aksent)
+            case .nei:
+                EmptyView()
+            }
             if funn.erUsikker {
                 Text("· usikker lesing")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.aksent)
             }
         }
     }

@@ -6,6 +6,7 @@ struct CDSkannerApp: App {
     @State private var innstillinger: Innstillinger
     @State private var onskeliste: Onskeliste
     @State private var skanner: Skanner
+    @State private var samling = Samling()
 
     init() {
         let innstillinger = Innstillinger()
@@ -17,9 +18,11 @@ struct CDSkannerApp: App {
     var body: some Scene {
         WindowGroup {
             HovedVisning()
+                .tint(.aksent)
                 .environment(innstillinger)
                 .environment(onskeliste)
                 .environment(skanner)
+                .environment(samling)
         }
     }
 }

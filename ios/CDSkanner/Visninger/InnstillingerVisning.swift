@@ -2,6 +2,8 @@ import SwiftUI
 
 struct InnstillingerVisning: View {
     @Environment(Innstillinger.self) private var innstillinger
+    @Environment(Samling.self) private var samling
+    @Environment(Skanner.self) private var skanner
     @Environment(\.dismiss) private var lukk
 
     @State private var leverandor: Leverandor = .gemini
@@ -71,6 +73,35 @@ struct InnstillingerVisning: View {
                     Text("Discogs")
                 } footer: {
                     Text("Brukes til å bekrefte funnene og hente år, omslag og laveste pris. Discogs har ikke norske kroner som valuta.")
+                }
+
+                if !innstillinger.discogsToken.isEmpty {
+                    Section {
+                        if let bruker = samling.brukernavn {
+                            LabeledContent("Konto", value: bruker)
+                            LabeledContent("Plater i samlingen", value: "\(samling.antall)")
+                        }
+                        if let sist = samling.sistOppdatert {
+                            LabeledContent("Oppdatert", value: sist.formatted(.relative(presentation: .named)))
+                        }
+                        Button {
+                            Task { await samling.oppdater(med: skanner.discogsKlient()) }
+                        } label: {
+                            if samling.oppdaterer {
+                                HStack { ProgressView(); Text("Henter samlingen …") }
+                            } else {
+                                Text("Oppdater samlingen nå")
+                            }
+                        }
+                        .disabled(samling.oppdaterer)
+                        if let feil = samling.feilmelding {
+                            Text(feil).font(.footnote).foregroundStyle(Color.aksent)
+                        }
+                    } header: {
+                        Text("Discogs-samling")
+                    } footer: {
+                        Text("Brukes til å varsle når du har en plate fra før. Samlingen lagres på telefonen, så sjekken virker også uten dekning.")
+                    }
                 }
 
                 Section {

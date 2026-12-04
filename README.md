@@ -19,6 +19,7 @@ bilde(r) fra kamera eller bilderull
 - **Ingen server.** Appen snakker direkte med bildemodellen og Discogs, så den virker i butikken over mobilnett.
 - **Gjenskinn.** Bildemodellen oppgir hvor mange rygger den ikke kunne lese. Appen ber deg da ta et bilde til fra en annen vinkel. Funnene slås sammen, og duplikater fjernes (også via Discogs-ID).
 - **Strekkode, med bipp.** «Strekkode»-knappen åpner en live-skanner: hold baksiden av platen foran kameraet, så bipper det og nøyaktig riktig utgave havner i listen. Du kan bippe plate etter plate uten å trykke. Strekkoder i vanlige bilder blir også lest, og da brukes ikke bildemodellen for det bildet.
+- **Har du den fra før?** Appen henter Discogs-samlingen din og lagrer den på telefonen. Plater du allerede eier, merkes «Har fra før» (samme utgave) eller «Har albumet» (annen utgave). Fra detaljsiden kan du legge en plate i samlingen eller i ønskelisten på Discogs, og strekkodeskanneren kan legge plater rett i samlingen.
 - **Discogs som fasit.** En lesning som ikke finnes på Discogs, markeres som «ikke funnet». Det er ofte et tegn på at modellen har lest feil.
 - **Nøkler** legges inn i appen og lagres i iOS-nøkkelringen. De ligger aldri i koden.
 - **Ingen eksterne pakker.** Bare SwiftUI og Apples egne rammeverk.
