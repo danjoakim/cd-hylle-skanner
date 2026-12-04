@@ -12,6 +12,8 @@ struct HovedVisning: View {
     @State private var visOnskeliste = false
     @State private var bekreftNyOkt = false
     @State private var valgteBilder: [PhotosPickerItem] = []
+    /// Bilderullen ligger i ⋯-menyen: nyttig for testing hjemme og i simulatoren, men ikke i butikken.
+    @State private var visBildevelger = false
 
     private var kameraFinnes: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
@@ -99,6 +101,12 @@ struct HovedVisning: View {
                             Label("Del listen", systemImage: "square.and.arrow.up")
                         }
                         .disabled(skanner.funn.isEmpty)
+                        Button {
+                            visBildevelger = true
+                        } label: {
+                            Label("Bilde fra bilderullen", systemImage: "photo.on.rectangle")
+                        }
+                        .disabled(!innstillinger.harBildeNokkel)
                         Button(role: .destructive) {
                             bekreftNyOkt = true
                         } label: {
@@ -141,6 +149,7 @@ struct HovedVisning: View {
             .sheet(isPresented: $visOnskeliste) {
                 OnskelisteVisning()
             }
+            .photosPicker(isPresented: $visBildevelger, selection: $valgteBilder, maxSelectionCount: 10, matching: .images)
             .onChange(of: valgteBilder) { _, nye in
                 guard !nye.isEmpty else { return }
                 Task {
@@ -159,22 +168,18 @@ struct HovedVisning: View {
     }
 
     private var handlingsknapper: some View {
-        HStack(spacing: 12) {
+        Button {
             if kameraFinnes {
-                Button {
-                    visKamera = true
-                } label: {
-                    Label(skanner.bilder.isEmpty ? "Ta bilde" : "Ta et bilde til", systemImage: "camera.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
+                visKamera = true
+            } else {
+                // Simulatoren har ikke kamera.
+                visBildevelger = true
             }
-            PhotosPicker(selection: $valgteBilder, maxSelectionCount: 10, matching: .images) {
-                Label("Fra bilder", systemImage: "photo.on.rectangle")
-                    .frame(maxWidth: kameraFinnes ? nil : .infinity)
-            }
-            .buttonStyle(.bordered)
+        } label: {
+            Label(skanner.bilder.isEmpty ? "Ta bilde" : "Ta et bilde til", systemImage: "camera.fill")
+                .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(!innstillinger.harBildeNokkel)
         .padding(.horizontal)
