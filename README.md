@@ -1,4 +1,4 @@
-# CD-skanner
+# Skivejeger (CD-skanner)
 
 En iPhone-app for å finne ut hvilke CD-er som står i en bruktbutikk, uten å måtte stå tett inntil hylla.
 

@@ -107,7 +107,7 @@ struct HovedVisning: View {
                     }
                 }
             }
-            .navigationTitle("CD-skanner")
+            .navigationTitle("Skivejeger")
             .navigationDestination(for: UUID.self) { id in
                 FunnDetaljVisning(id: id)
             }

@@ -178,7 +178,7 @@
 				DEVELOPMENT_TEAM = TEXEV54M7D;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "CD-skanner";
+				INFOPLIST_KEY_CFBundleDisplayName = Skivejeger;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Kameraet brukes til å ta bilde av platerygger og omslag.";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -207,7 +207,7 @@
 				DEVELOPMENT_TEAM = TEXEV54M7D;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "CD-skanner";
+				INFOPLIST_KEY_CFBundleDisplayName = Skivejeger;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Kameraet brukes til å ta bilde av platerygger og omslag.";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
