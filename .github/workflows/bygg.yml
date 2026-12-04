@@ -9,7 +9,8 @@ on:
   workflow_dispatch:
 jobs:
   bygg:
-    runs-on: macos-latest
+    # Intel-maskinene: GitHub har kapasitetsproblemer på arm64-Macene (lange køer, avbrutte jobber).
+    runs-on: macos-15-intel
     env:
       NO_COLOR: "1"
     steps:
