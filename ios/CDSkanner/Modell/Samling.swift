@@ -214,10 +214,17 @@ final class Samling {
     }
 
     /// Platen med samme album der utgaven bare er gjettet. Den kan rettes med strekkoden.
-    func gjettetUtgave(releaseId: Int, masterId: Int?) -> Samlingsplate? {
-        plater.first { plate in
-            plate.utgaveBekreftet == false &&
-            (plate.releaseId == releaseId || (masterId != nil && plate.masterId == masterId))
+    /// Treffer også et annet album med nesten samme tittel, for eksempel singelen
+    /// «Glittering Prize» som egentlig var samlealbumet «Glittering Prize 81/92».
+    func gjettetUtgave(for treff: DiscogsTreff) -> Samlingsplate? {
+        let gjettede = plater.filter { $0.utgaveBekreftet == false }
+        if let samme = gjettede.first(where: {
+            $0.releaseId == treff.releaseId || (treff.masterId != nil && $0.masterId == treff.masterId)
+        }) {
+            return samme
+        }
+        return gjettede.first {
+            Tekst.likhet($0.artist, treff.artist) >= 0.85 && Tekst.likhet($0.album, treff.album) >= 0.85
         }
     }
 

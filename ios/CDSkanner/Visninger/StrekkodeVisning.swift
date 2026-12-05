@@ -152,7 +152,7 @@ struct StrekkodeVisning: View {
                 return (.iSamlingen(erstatter), beskjed)
             }
             // Samme album der utgaven var gjettet: rett den.
-            if let gjettet = samling.gjettetUtgave(releaseId: treff.releaseId, masterId: treff.masterId) {
+            if let gjettet = samling.gjettetUtgave(for: treff) {
                 let beskjed = await samling.byttUtgave(gjettet.id, til: treff, strekkode: kode,
                                                         discogs: skanner.speilklient(), fjernGammelPaDiscogs: false)
                 return (.iSamlingen(gjettet.id), beskjed)
@@ -175,7 +175,7 @@ struct StrekkodeVisning: View {
 
         // Albumet ligger i samlingen med gjettet utgave: strekkoden retter den.
         if leggRettISamling, let kode = funn.strekkode,
-           let gjettet = samling.gjettetUtgave(releaseId: treff.releaseId, masterId: treff.masterId) {
+           let gjettet = samling.gjettetUtgave(for: treff) {
             return await samling.byttUtgave(gjettet.id, til: treff, strekkode: kode,
                                             discogs: skanner.speilklient(), fjernGammelPaDiscogs: false)
         }
