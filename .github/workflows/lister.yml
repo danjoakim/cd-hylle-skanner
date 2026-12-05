@@ -1,0 +1,28 @@
+name: lister
+
+# Henter albumlistene (Rolling Stone 500, 1001 album) fra MusicBrainz og legger dem i appen.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  hent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hent listene
+        run: python3 tools/hent_lister.py
+      - name: Lagre i repoet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ios/CDSkanner/lister.json
+          if git diff --cached --quiet; then
+            echo "Ingen endringer."
+          else
+            git commit -m "Oppdaterte albumlister fra MusicBrainz"
+            git push
+          fi
