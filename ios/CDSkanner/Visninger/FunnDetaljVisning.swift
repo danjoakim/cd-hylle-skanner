@@ -8,6 +8,7 @@ struct FunnDetaljVisning: View {
     @Environment(Samling.self) private var samling
     @Environment(Innstillinger.self) private var innstillinger
     @Environment(Vurderinger.self) private var vurderinger
+    @Environment(Albumlister.self) private var albumlister
     @State private var jobber = false
     @State private var beskjed: String?
     @Environment(\.dismiss) private var lukk
@@ -74,6 +75,8 @@ struct FunnDetaljVisning: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            ListeSeksjon(treff: albumlister.treff(for: funn))
 
             if let treff = funn.treff {
                 AlbuminfoSeksjon(releaseId: treff.releaseId, masterId: treff.masterId)

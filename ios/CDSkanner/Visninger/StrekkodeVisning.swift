@@ -10,6 +10,7 @@ struct StrekkodeVisning: View {
     @Environment(Innstillinger.self) private var innstillinger
     @Environment(Onskeliste.self) private var onskeliste
     @Environment(Samling.self) private var samling
+    @Environment(Albumlister.self) private var albumlister
     @Environment(\.dismiss) private var lukk
 
     @State private var sisteStatus: Skanner.Kodestatus?
@@ -177,7 +178,8 @@ struct StrekkodeVisning: View {
             case .funnet(let id):
                 VStack(alignment: .leading, spacing: 8) {
                     if let funn = skanner.funn.first(where: { $0.id == id }) {
-                        FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: true)
+                        FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: true,
+                                lister: albumlister.treff(for: funn))
                     } else {
                         Text("Lagt i listen")
                     }
@@ -191,7 +193,7 @@ struct StrekkodeVisning: View {
             case .iSamlingen(let id):
                 VStack(alignment: .leading, spacing: 8) {
                     if let plate = samling.plater.first(where: { $0.id == id }) {
-                        PlateRad(plate: plate)
+                        PlateRad(plate: plate, lister: albumlister.treff(for: plate))
                     }
                     if let samlingsbeskjed {
                         Label(samlingsbeskjed.tekst,

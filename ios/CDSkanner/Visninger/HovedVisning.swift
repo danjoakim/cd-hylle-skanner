@@ -8,6 +8,7 @@ struct HovedVisning: View {
     @Environment(Onskeliste.self) private var onskeliste
     @Environment(Samling.self) private var samling
     @Environment(Vurderinger.self) private var vurderinger
+    @Environment(Albumlister.self) private var albumlister
 
     @State private var visKamera = false
     @State private var visStrekkode = false
@@ -95,7 +96,7 @@ struct HovedVisning: View {
                         ForEach(onsketreff) { funn in
                             NavigationLink(value: funn.id) {
                                 FunnRad(funn: funn, erOnsket: true, visFormat: visFormat, eier: samling.eierstatus(for: funn),
-                                        terning: vurderinger.terning(for: funn))
+                                        terning: vurderinger.terning(for: funn), lister: albumlister.treff(for: funn))
                             }
                         }
                     } header: {
@@ -114,7 +115,8 @@ struct HovedVisning: View {
                         ForEach(sorterteFunn) { funn in
                             NavigationLink(value: funn.id) {
                                 FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: visFormat,
-                                        eier: samling.eierstatus(for: funn), terning: vurderinger.terning(for: funn))
+                                        eier: samling.eierstatus(for: funn), terning: vurderinger.terning(for: funn),
+                                        lister: albumlister.treff(for: funn))
                             }
                             .swipeActions {
                                 Button("Fjern", role: .destructive) {
@@ -328,6 +330,7 @@ struct FunnRad: View {
     var visFormat = false
     var eier: Eierstatus = .nei
     var terning: Int?
+    var lister: [Albumlister.Treff] = []
 
     var body: some View {
         HStack(spacing: 12) {
@@ -353,6 +356,9 @@ struct FunnRad: View {
                 statuslinje
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if !lister.isEmpty {
+                    Listemerker(treff: lister, liten: true)
+                }
             }
 
             Spacer(minLength: 0)

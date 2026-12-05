@@ -10,6 +10,7 @@ struct CDSkannerApp: App {
     @State private var vurderinger = Vurderinger()
     @State private var albuminfo = Albuminfolager()
     @State private var kritikere = Kritikere()
+    @State private var albumlister = Albumlister()
 
     init() {
         Skrift.settOpp()
@@ -30,6 +31,7 @@ struct CDSkannerApp: App {
                 .environment(vurderinger)
                 .environment(albuminfo)
                 .environment(kritikere)
+                .environment(albumlister)
         }
     }
 }

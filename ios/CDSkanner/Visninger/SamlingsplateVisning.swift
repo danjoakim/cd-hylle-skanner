@@ -6,6 +6,7 @@ struct SamlingsplateVisning: View {
 
     @Environment(Samling.self) private var samling
     @Environment(Vurderinger.self) private var vurderinger
+    @Environment(Albumlister.self) private var albumlister
     @Environment(\.dismiss) private var lukk
     @State private var rediger = false
     @State private var bekreftFjern = false
@@ -44,6 +45,8 @@ struct SamlingsplateVisning: View {
                     }
                 }
             }
+
+            ListeSeksjon(treff: albumlister.treff(for: plate))
 
             if let release = plate.releaseId {
                 AlbuminfoSeksjon(releaseId: release, masterId: plate.masterId)

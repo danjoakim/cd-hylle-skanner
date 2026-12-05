@@ -6,6 +6,7 @@ struct SamlingVisning: View {
     @Environment(Vurderinger.self) private var vurderinger
     @Environment(Innstillinger.self) private var innstillinger
     @Environment(Skanner.self) private var skanner
+    @Environment(Albumlister.self) private var albumlister
 
     @State private var sok = ""
     @State private var filter: Samlingsfilter = .alle
@@ -27,6 +28,9 @@ struct SamlingVisning: View {
             case .lp: if plate.format != "LP" { return false }
             case .kassett: if plate.format != "Kassett" { return false }
             case .utenTerning: if vurderinger.terning(for: plate) != nil { return false }
+            case .rs500, .tusen:
+                let id = filter == .rs500 ? "rs500" : "1001"
+                if !albumlister.treff(for: plate).contains(where: { $0.listeId == id }) { return false }
             }
             guard !sokeord.isEmpty else { return true }
             return Tekst.normaliser("\(plate.artist) \(plate.album)").contains(sokeord)
@@ -108,6 +112,29 @@ struct SamlingVisning: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
+                if !albumlister.lister.isEmpty {
+                    HStack(spacing: 10) {
+                        ForEach(albumlister.lister) { liste in
+                            NavigationLink {
+                                ListeOversiktVisning(liste: liste)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(liste.kort)
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(Color.aksent)
+                                    Text("\(albumlister.eide(liste, i: samling.plater).count) av \(liste.album.count)")
+                                        .font(.headline)
+                                        .foregroundStyle(Color.primary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(10)
+                                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Samlingsfilter.allCases) { valg in
@@ -156,7 +183,7 @@ struct SamlingVisning: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
                         ForEach(plater) { plate in
                             NavigationLink(value: plate.id) {
-                                PlateRute(plate: plate, terning: vurderinger.terning(for: plate))
+                                PlateRute(plate: plate, terning: vurderinger.terning(for: plate), lister: albumlister.treff(for: plate))
                             }
                             .buttonStyle(.plain)
                         }
@@ -165,7 +192,7 @@ struct SamlingVisning: View {
                     LazyVStack(spacing: 0) {
                         ForEach(plater) { plate in
                             NavigationLink(value: plate.id) {
-                                PlateRad(plate: plate, terning: vurderinger.terning(for: plate))
+                                PlateRad(plate: plate, terning: vurderinger.terning(for: plate), lister: albumlister.treff(for: plate))
                                     .padding(.vertical, 8)
                                     .contentShape(Rectangle())
                             }
@@ -211,7 +238,7 @@ struct SamlingVisning: View {
 }
 
 enum Samlingsfilter: String, CaseIterable, Identifiable {
-    case alle, cd, lp, kassett, utenTerning
+    case alle, cd, lp, kassett, utenTerning, rs500, tusen
     var id: String { rawValue }
     var navn: String {
         switch self {
@@ -220,6 +247,8 @@ enum Samlingsfilter: String, CaseIterable, Identifiable {
         case .lp: return "LP"
         case .kassett: return "Kassett"
         case .utenTerning: return "Uten terning"
+        case .rs500: return "RS 500"
+        case .tusen: return "1001"
         }
     }
 }
@@ -351,6 +380,7 @@ struct PlateOmslag: View {
 struct PlateRute: View {
     let plate: Samlingsplate
     var terning: Int?
+    var lister: [Albumlister.Treff] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -381,6 +411,9 @@ struct PlateRute: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+            if !lister.isEmpty {
+                Listemerker(treff: lister, liten: true)
+            }
         }
     }
 }
@@ -388,6 +421,7 @@ struct PlateRute: View {
 struct PlateRad: View {
     let plate: Samlingsplate
     var terning: Int?
+    var lister: [Albumlister.Treff] = []
 
     var body: some View {
         HStack(spacing: 12) {
@@ -402,10 +436,15 @@ struct PlateRad: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 let detaljer = [plate.format.isEmpty ? nil : plate.format, plate.aar].compactMap { $0 }
-                if !detaljer.isEmpty {
-                    Text(detaljer.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                if !detaljer.isEmpty || !lister.isEmpty {
+                    HStack(spacing: 6) {
+                        if !detaljer.isEmpty {
+                            Text(detaljer.joined(separator: " · "))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Listemerker(treff: lister, liten: true)
+                    }
                 }
             }
             Spacer(minLength: 0)
