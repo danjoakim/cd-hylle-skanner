@@ -21,3 +21,4 @@ xcuserdata/
 *.xcuserstate
 DerivedData/
 build/
+tools/ut/

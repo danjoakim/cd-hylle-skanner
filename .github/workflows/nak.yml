@@ -1,0 +1,22 @@
+name: nak
+
+# Undersøker serien «Norske albumklassikere» på nettbutikken og Discogs. Endrer ingenting i appen.
+on:
+  workflow_dispatch:
+
+jobs:
+  undersok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Undersøk serien
+        env:
+          DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
+        run: python3 tools/undersok_nak.py
+      - name: Ta vare på resultatet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nak
+          path: tools/ut/
