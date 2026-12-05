@@ -5,7 +5,7 @@ Regler:
 2. Ta bare med en plate når du faktisk kan lese artist og/eller albumtittel. Du kan bruke logo, typografi og kunnskap om kjente utgivelser til å fullføre et ord som er delvis skjult, men ikke gjett vilt.
 3. Ikke dikt opp plater. En rygg som ikke kan leses (gjenskinn, for liten, skjult, uskarp), skal IKKE stå i listen, men telles i "uleselige".
 4. Kan bare artisten leses, sett "album" til "". Kan bare albumtittelen leses, sett "artist" til "".
-5. Skriv navnene slik de vanligvis skrives (vanlige store og små bokstaver, ikke bare versaler). Behold æ, ø, å og andre spesialtegn.
+5. Skriv navnene slik de vanligvis skrives (vanlige store og små bokstaver, ikke bare versaler). Behold æ, ø, å og andre spesialtegn. Ta med hele tittelen slik den står, også tall og årstall (for eksempel "Glittering Prize 81/92"), siden de ofte skiller et samlealbum fra en singel med samme navn.
 6. "format" er "CD", "LP" eller "kassett", ut fra størrelse og form (CD-etui, tynne LP-rygger, kassetteske). Bruk "LP" for all vinyl, også singler. Er du usikker, skriv "ukjent".
 7. "sikkerhet" er "høy" når teksten er tydelig, "middels" når du har tolket noe, og "lav" når det er usikkert.
 8. "merknad" forklarer kort hvorfor noe er usikkert (for eksempel "gjenskinn over tittelen"). Ellers er den "".

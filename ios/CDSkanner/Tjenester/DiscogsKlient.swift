@@ -184,6 +184,12 @@ actor DiscogsKlient {
         if let format, treff.format.contains(where: { $0.caseInsensitiveCompare(format) == .orderedSame }) {
             verdi += 0.05
         }
+        // Singler, promoer og EP-er har ofte samme tittel som albumet (Simple Minds –
+        // «Glittering Prize» er både singel og samlealbum). I hyllene er det som regel albumet.
+        let smaautgaver: Set<String> = ["single", "maxi-single", "mini", "promo", "ep", "7\"", "12\"", "sampler"]
+        if treff.format.contains(where: { smaautgaver.contains($0.lowercased()) }) {
+            verdi -= 0.15
+        }
         return verdi
     }
 

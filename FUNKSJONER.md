@@ -16,7 +16,7 @@ Til bruk i butikken: finn ut hva som står i hylla uten å stå tett inntil.
 | Bilde av rygger | Ta bilde av CD-, LP- eller kassettrygger i hylle, kasse eller bunke. Bildemodellen (Gemini eller Mistral) leser artist, album, format og katalognummer. | `Skanner.swift`, `Bildeklienter.swift`, `skanneprompt.txt` |
 | Flere bilder per økt | Funn fra alle bilder slås sammen, også mot gjenskinn. Appen sier fra når mange rygger var uleselige. | `Skanner.slaSammen` |
 | Formatvalg | «Leter etter»: Alle, CD, LP eller Kassett. Styrer instruksen og Discogs-søket. | `Formatvalg` i `Modeller.swift` |
-| Discogs-oppslag | Hvert funn bekreftes på Discogs: riktig navn, år, omslag og laveste pris. Ved like gode treff foretrekkes norske, skandinaviske og europeiske utgaver. Detaljsiden sier fra når utgaven er gjettet ut fra tittelen. | `DiscogsKlient.finnUtgivelse`, `landbonus` |
+| Discogs-oppslag | Hvert funn bekreftes på Discogs: riktig navn, år, omslag og laveste pris. Ved like gode treff foretrekkes norske, skandinaviske og europeiske utgaver. Singler, promoer og EP-er med samme tittel som et album får lavere prioritet. Detaljsiden sier fra når utgaven er gjettet ut fra tittelen. | `DiscogsKlient.finnUtgivelse`, `landbonus` |
 | Katalognummer | Katalognummeret på ryggen søkes først, så riktig utgave velges (Thriller og Thriller 25 skilles). Ulike katalognumre blir ulike funn. | `finnUtgivelse`, `finnKatalognummer`, `Skanner.erSamme` |
 | Selvtitulerte album | Står bare bandnavnet på ryggen, prøves albumet med samme navn som bandet. Merkes «antatt selvtitulert». | `Skanner.kjorDiscogs` |
 | Strekkode i bilde | Strekkoder i vanlige bilder leses først og gir nøyaktig utgave uten bildemodell. | `Strekkodeleser.swift` |
@@ -155,3 +155,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-05 | Norske og europeiske utgaver foretrekkes når bare tittelen er lest, og gjettede utgaver merkes. |
 | 2026-12-05 | Gjettede utgaver holdes unna Discogs. Strekkoden retter utgaven, og feil utgave kan byttes ut også på Discogs. |
 | 2026-12-05 | «Dette er riktig utgave»: bekreft utgaven selv for plater uten strekkode. |
+| 2026-12-05 | Album foretrekkes framfor singler og promoer med samme tittel, og hele tittelen (også tall som «81/92») leses. |
