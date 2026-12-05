@@ -118,21 +118,13 @@ struct SamlingVisning: View {
                             NavigationLink {
                                 ListeOversiktVisning(liste: liste)
                             } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(liste.kort)
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(Color.aksent)
-                                    Text("\(albumlister.eide(liste, i: samling.plater).count) av \(liste.album.count)")
-                                        .font(.headline)
-                                        .foregroundStyle(Color.primary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(10)
-                                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                                Listefremdrift(liste: liste,
+                                               eide: albumlister.eide(liste, i: samling.plater).count)
                             }
                             .buttonStyle(.plain)
                         }
                     }
+                    .padding(.bottom, 4)
                 }
 
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -209,8 +201,15 @@ struct SamlingVisning: View {
     }
 
     private var oppsummering: String {
-        let plater = samling.antall == 1 ? "1 plate" : "\(samling.antall) plater"
-        return antallMedTerning == 0 ? plater : "\(plater) · \(antallMedTerning) med terningkast"
+        var deler = [samling.antall == 1 ? "1 plate" : "\(samling.antall) plater"]
+        let formater = ["CD", "LP", "Kassett"].compactMap { format -> String? in
+            let n = samling.plater.filter { $0.format == format }.count
+            return n == 0 ? nil : "\(n) \(format)"
+        }
+        // Fordelingen sier bare noe når samlingen har mer enn ett format.
+        if formater.count > 1 { deler += formater }
+        if antallMedTerning > 0 { deler.append("\(antallMedTerning) med terning") }
+        return deler.joined(separator: " · ")
     }
 
     private func bippInn() {
@@ -455,5 +454,47 @@ struct PlateRad: View {
                     .accessibilityLabel("Terningkast \(terning)")
             }
         }
+    }
+}
+
+/// Kort med fremdrift på en albumliste: navn, «x / 500» og en tynn linje.
+private struct Listefremdrift: View {
+    let liste: Albumlister.Liste
+    let eide: Int
+
+    private var andel: Double {
+        liste.album.isEmpty ? 0 : Double(eide) / Double(liste.album.count)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(liste.kortnavn)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.aksent)
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text("\(eide)")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                Text("/ \(liste.album.count)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.aksent.opacity(0.15))
+                    // Minst en prikk synes, så første plate gir synlig fremgang.
+                    Capsule().fill(Color.aksent)
+                        .frame(width: eide == 0 ? 0 : max(6, geo.size.width * andel))
+                }
+            }
+            .frame(height: 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(.separator).opacity(0.5), lineWidth: 0.5))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(liste.navn): \(eide) av \(liste.album.count)")
     }
 }

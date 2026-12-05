@@ -18,6 +18,12 @@ final class Albumlister {
         let navn: String
         let kort: String
         let album: [Oppforing]
+
+        /// Navn som får plass på et kort, f.eks. «1001 album».
+        var kortnavn: String {
+            if let r = navn.range(of: " du ") { return String(navn[..<r.lowerBound]) }
+            return navn
+        }
     }
 
     /// Ett treff: platen står på listen, eventuelt med plassering.

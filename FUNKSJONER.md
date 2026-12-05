@@ -71,6 +71,7 @@ Platene du eier. Virker uten Discogs-konto.
 | 1001 album du må høre før du dør | Første utgave (2005), som den norske boka fra 2006 bygger på. | `lister.json` |
 | Merker | På funn i jakten, plater i samlingen og detaljsider. Matcher på Discogs-master, ellers artist og tittel. | `Listemerker` i `ListeVisning.swift` |
 | Oversikt | «Du har x av 500», med Har, Mangler og Alle. | `ListeOversiktVisning` |
+| Fremdriftskort | Øverst i Min samling: listenavn, «x / 500» og en fremdriftslinje. Trykk åpner oversikten. | `Listefremdrift` i `SamlingVisning.swift` |
 | Henting | Workflowen «lister» henter listene fra MusicBrainz (ca. 40 minutter), lagrer `lister.json` og sender appen til TestFlight. | `tools/hent_lister.py`, `.github/workflows/lister.yml` |
 
 ## 6. Ønskeliste (fanen «Ønskeliste»)
@@ -158,6 +159,7 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-05 | Norske og europeiske utgaver foretrekkes når bare tittelen er lest, og gjettede utgaver merkes. |
 | 2026-12-05 | Gjettede utgaver holdes unna Discogs. Strekkoden retter utgaven, og feil utgave kan byttes ut også på Discogs. |
 | 2026-12-05 | «Dette er riktig utgave»: bekreft utgaven selv for plater uten strekkode. |
+| 2026-12-05 | Min samling: fremdriftskort for albumlistene, og undertittel med fordeling på format. |
 | 2026-12-05 | Album foretrekkes framfor singler og promoer med samme tittel, og hele tittelen (også tall som «81/92») leses. |
 | 2026-12-05 | Bipp retter også gjettet plate med nesten samme tittel (singel mot album). Duplikatvarsel når du bipper inn en annen utgave av et album du har. |
 | 2026-12-05 | Raskere liste: prisene hentes etter at alle funn er slått opp. |
