@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -23,7 +24,7 @@ _sist = 0.0
 
 
 def hent_json(url, discogs=False):
-    global _sist
+    global _sist, TOKEN, PAUSE
     hoder = {"User-Agent": AGENT, "Accept": "application/json"}
     if discogs:
         vent = PAUSE - (time.time() - _sist)
@@ -36,6 +37,14 @@ def hent_json(url, discogs=False):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=hoder), timeout=30) as svar:
                 return json.load(svar)
+        except urllib.error.HTTPError as feil:
+            if feil.code == 401 and "Authorization" in hoder:
+                print("  token avvist, fortsetter uten (25 kall/min)", file=sys.stderr)
+                TOKEN, PAUSE = "", 2.5
+                del hoder["Authorization"]
+                continue
+            print(f"  feil ({feil}) for {url}, prøver igjen", file=sys.stderr)
+            time.sleep(5 * (forsok + 1))
         except Exception as feil:
             print(f"  feil ({feil}) for {url}, prøver igjen", file=sys.stderr)
             time.sleep(5 * (forsok + 1))
