@@ -249,6 +249,23 @@ final class Samling {
         }
     }
 
+    /// Du har sjekket utgaven selv (for eksempel katalognummeret mot Discogs).
+    /// Platen regnes da som bekreftet og legges på Discogs hvis det er slått på.
+    func bekreftUtgave(_ id: UUID, discogs klient: DiscogsKlient?) async -> (tekst: String, erVarsel: Bool) {
+        guard let i = plater.firstIndex(where: { $0.id == id }) else { return ("Fant ikke platen", true) }
+        let varGjettet = plater[i].utgaveBekreftet == false
+        plater[i].utgaveBekreftet = true
+        lagre()
+        // Plater lagt inn før bekreftelse ble registrert (nil) kan allerede ligge på Discogs.
+        guard varGjettet, let klient, let release = plater[i].releaseId else { return ("Utgaven er bekreftet", false) }
+        do {
+            try await leggIDiscogs(releaseId: release, med: klient)
+            return ("Utgaven er bekreftet og lagt på Discogs", false)
+        } catch {
+            return ("Bekreftet i appen, men ikke lagt på Discogs: \(error.localizedDescription)", true)
+        }
+    }
+
     private func fjernFraDiscogs(releaseId: Int, med klient: DiscogsKlient) async throws -> Bool {
         let bruker = try await sikreBrukernavn(klient)
         return try await klient.fjernFraSamling(bruker: bruker, releaseId: releaseId)

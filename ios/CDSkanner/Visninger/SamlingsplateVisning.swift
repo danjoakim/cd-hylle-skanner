@@ -8,9 +8,12 @@ struct SamlingsplateVisning: View {
     @Environment(Vurderinger.self) private var vurderinger
     @Environment(Albumlister.self) private var albumlister
     @Environment(Innstillinger.self) private var innstillinger
+    @Environment(Skanner.self) private var skanner
     @Environment(\.dismiss) private var lukk
     @State private var rediger = false
     @State private var byttUtgave = false
+    @State private var bekrefter = false
+    @State private var utgavebeskjed: String?
     @State private var bekreftFjern = false
 
     var body: some View {
@@ -101,7 +104,7 @@ extension SamlingsplateVisning {
         Section {
             switch plate.utgaveBekreftet {
             case true?:
-                Label(plate.strekkode != nil ? "Bekreftet med strekkode" : "Fra Discogs-samlingen din",
+                Label(plate.strekkode != nil ? "Bekreftet med strekkode" : "Bekreftet",
                       systemImage: "checkmark.seal.fill")
                     .foregroundStyle(Color.aksent)
             case false?:
@@ -110,6 +113,21 @@ extension SamlingsplateVisning {
             case nil:
                 Label("Ikke bekreftet", systemImage: "questionmark.circle")
                     .foregroundStyle(.secondary)
+            }
+            if plate.utgaveBekreftet != true {
+                Button {
+                    bekrefter = true
+                    Task {
+                        utgavebeskjed = await samling.bekreftUtgave(plate.id, discogs: skanner.speilklient()).tekst
+                        bekrefter = false
+                    }
+                } label: {
+                    Label("Dette er riktig utgave", systemImage: "checkmark.circle")
+                }
+                .disabled(bekrefter)
+            }
+            if let utgavebeskjed {
+                Text(utgavebeskjed).font(.footnote).foregroundStyle(.secondary)
             }
             if innstillinger.harDiscogs {
                 Button {
@@ -123,7 +141,7 @@ extension SamlingsplateVisning {
             Text("Utgave")
         } footer: {
             if plate.utgaveBekreftet == false {
-                Text("Gjettede utgaver legges ikke på Discogs. Bipp strekkoden, så rettes utgaven og platen legges på Discogs.")
+                Text("Gjettede utgaver legges ikke på Discogs. Sjekk katalognummeret på platen mot «Åpne på Discogs» og trykk «Dette er riktig utgave», eller bipp strekkoden.")
             } else if innstillinger.harDiscogs && innstillinger.speilTilDiscogs {
                 Text("Bipper du en annen utgave, byttes den ut her og i Discogs-samlingen din: den gamle fjernes og den riktige legges inn.")
             }

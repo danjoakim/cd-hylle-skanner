@@ -43,7 +43,7 @@ Platene du eier. Virker uten Discogs-konto.
 | Søk, filtre, sortering | Søk på artist og album. Filtre: Alle, CD, LP, Kassett, Uten terning, RS 500, 1001. Sortering: sist lagt til, artist, album, terningkast. | `SamlingVisning.swift` |
 | Legg i samlingen fra jakten | Fra detaljsiden til et funn. | `FunnDetaljVisning.samlingsseksjon` |
 | Fjern fra samlingen | Bare i appen, ikke på Discogs. Terning og anmeldelse beholdes. | `SamlingsplateVisning` |
-| Riktig utgave | Utgaver gjettet ut fra tittelen legges ikke på Discogs. Bipper du strekkoden senere, rettes platen og legges på Discogs. «Bipp strekkoden for riktig utgave» på detaljsiden bytter utgaven, også på Discogs (den gamle fjernes). | `Samling.byttUtgave`, `StrekkodeVisning(erstatter:)` |
+| Riktig utgave | Utgaver gjettet ut fra tittelen legges ikke på Discogs. Bipper du strekkoden senere, rettes platen og legges på Discogs. «Bipp strekkoden for riktig utgave» på detaljsiden bytter utgaven, også på Discogs (den gamle fjernes). «Dette er riktig utgave» bekrefter en utgave du har sjekket selv, for plater uten strekkode. | `Samling.byttUtgave`, `StrekkodeVisning(erstatter:)` |
 
 ## 3. Om albumet (detaljsiden)
 
@@ -154,3 +154,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-05 | «Tøm listen»-knapp ved «Funnet», så hele listen kan tømmes etter et søk. |
 | 2026-12-05 | Norske og europeiske utgaver foretrekkes når bare tittelen er lest, og gjettede utgaver merkes. |
 | 2026-12-05 | Gjettede utgaver holdes unna Discogs. Strekkoden retter utgaven, og feil utgave kan byttes ut også på Discogs. |
+| 2026-12-05 | «Dette er riktig utgave»: bekreft utgaven selv for plater uten strekkode. |
