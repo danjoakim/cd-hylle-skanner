@@ -192,6 +192,12 @@ actor DiscogsKlient {
         return try JSONDecoder().decode(Utgavedetaljer.self, from: data)
     }
 
+    /// Artistprofilen på Discogs, brukt når Wikipedia ikke har noe om albumet eller artisten.
+    func artistprofil(_ artistId: Int) async throws -> Artistprofil {
+        let data = try await hent("/artists/\(artistId)", [])
+        return try JSONDecoder().decode(Artistprofil.self, from: data)
+    }
+
     /// Legger utgivelsen i samlingen, i mappen «Uncategorized» (1).
     func leggISamling(bruker: String, releaseId: Int) async throws {
         _ = try await hent("/users/\(stikomponent(bruker))/collection/folders/1/releases/\(releaseId)", [], metode: "POST")
@@ -245,10 +251,20 @@ struct Utgavedetaljer: Decodable {
         let duration: String?
         let type_: String?
     }
+    struct Artist: Decodable {
+        let id: Int?
+        let name: String?
+    }
     let genres: [String]?
     let styles: [String]?
     let tracklist: [Spor]?
     let notes: String?
+    let artists: [Artist]?
+}
+
+struct Artistprofil: Decodable {
+    let name: String?
+    let profile: String?
 }
 
 struct Samlingselement: Hashable {

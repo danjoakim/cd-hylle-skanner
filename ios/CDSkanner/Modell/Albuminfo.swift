@@ -10,6 +10,9 @@ struct Albuminfo: Codable, Hashable {
     }
 
     var omtale: Wikiklient.Omtale?
+    /// Brukes når albumet ikke har egen artikkel.
+    var artistomtale: Wikiklient.Omtale?
+    var artistnavn: String?
     var sjangre: [String] = []
     var stiler: [String] = []
     var spor: [Spor] = []
@@ -18,7 +21,7 @@ struct Albuminfo: Codable, Hashable {
     /// Discogs-delen kom ikke med (kø eller tidsavbrudd), så den prøves igjen neste gang.
     var discogsMangler: Bool?
 
-    var erTom: Bool { omtale == nil && sjangre.isEmpty && stiler.isEmpty && spor.isEmpty && merknader == nil }
+    var erTom: Bool { omtale == nil && artistomtale == nil && sjangre.isEmpty && stiler.isEmpty && spor.isEmpty && merknader == nil }
 }
 
 /// Henter albuminfo første gang en plate åpnes, og husker den, så den også vises uten dekning.
@@ -31,7 +34,7 @@ final class Albuminfolager {
 
     private let fil: URL = {
         let mappe = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return mappe.appendingPathComponent("albuminfo-2.json")
+        return mappe.appendingPathComponent("albuminfo-3.json")
     }()
 
     /// Hvor lenge en lagret omtale gjelder før den hentes på nytt.
@@ -66,6 +69,7 @@ final class Albuminfolager {
 
     /// Wikipedia og Discogs hentes samtidig, og hver del vises så snart den kommer.
     /// Etter 25 sekunder gir vi opp det som gjenstår og viser det vi har.
+    /// Har albumet ingen artikkel, hentes en omtale av artisten i stedet.
     private func hent(releaseId: Int, masterId: Int?, discogs: DiscogsKlient?) async {
         defer {
             henter.remove(releaseId)
@@ -74,7 +78,7 @@ final class Albuminfolager {
         }
 
         enum Del {
-            case omtale(Wikiklient.Omtale?, lyktes: Bool)
+            case wiki(Wikiklient.Albumsvar?)
             case discogs(Utgavedetaljer?)
             case tidsavbrudd
         }
@@ -83,18 +87,14 @@ final class Albuminfolager {
         info.hentet = Date()
         var wikiOk = false
         var discogsOk = false
+        var artistelement: String?
+        var discogsArtist: Int?
         var gjenstar = discogs == nil ? 1 : 2
         venterPaWiki.insert(releaseId)
         if discogs != nil { venterPaDiscogs.insert(releaseId) }
 
         await withTaskGroup(of: Del.self) { gruppe in
-            gruppe.addTask {
-                do {
-                    return .omtale(try await Wikiklient.omtale(masterId: masterId, releaseId: releaseId), lyktes: true)
-                } catch {
-                    return .omtale(nil, lyktes: false)
-                }
-            }
+            gruppe.addTask { .wiki(try? await Wikiklient.omtale(masterId: masterId, releaseId: releaseId)) }
             if let discogs {
                 gruppe.addTask { .discogs(try? await discogs.utgave(releaseId)) }
             }
@@ -105,11 +105,13 @@ final class Albuminfolager {
 
             lopp: for await del in gruppe {
                 switch del {
-                case .omtale(let omtale, let lyktes):
-                    venterPaWiki.remove(releaseId)
-                    wikiOk = lyktes
-                    if lyktes { info.omtale = omtale }
+                case .wiki(let svar):
                     gjenstar -= 1
+                    if let svar {
+                        wikiOk = true
+                        info.omtale = svar.omtale
+                        artistelement = svar.artistelement
+                    }
                 case .discogs(let detaljer):
                     venterPaDiscogs.remove(releaseId)
                     gjenstar -= 1
@@ -121,18 +123,41 @@ final class Albuminfolager {
                             .filter { ($0.type_ ?? "track") == "track" }
                             .map { Albuminfo.Spor(posisjon: $0.position ?? "", tittel: $0.title ?? "", varighet: $0.duration ?? "") }
                         info.merknader = Albuminfolager.rensMerknader(detaljer.notes)
+                        // 194 er «Various» på Discogs (samleplater). Den har ingen nyttig omtale.
+                        if let artist = detaljer.artists?.first, let id = artist.id, id != 194 {
+                            discogsArtist = id
+                            info.artistnavn = artist.name.map(Tekst.rensDiscogsNavn)
+                        }
                     }
                 case .tidsavbrudd:
                     gruppe.cancelAll()
                     break lopp
                 }
-                if wikiOk || discogsOk {
+                if info.omtale != nil || discogsOk {
                     alle[releaseId] = info
                 }
                 if gjenstar == 0 {
                     gruppe.cancelAll()
                     break lopp
                 }
+            }
+        }
+
+        // Ingen artikkel om albumet: vis heller noe om artisten.
+        if info.omtale == nil && (artistelement != nil || discogsArtist != nil) {
+            let element = artistelement
+            let artistId = discogsArtist
+            if let omtale = await Albuminfolager.medTidsgrense(12, {
+                try? await Wikiklient.artistomtale(element: element, discogsArtist: artistId)
+            }) {
+                info.artistomtale = omtale
+                wikiOk = true
+            } else if let discogs, let artistId,
+                      let profil = await Albuminfolager.medTidsgrense(15, { try? await discogs.artistprofil(artistId) }),
+                      let tekst = Albuminfolager.rensMerknader(profil.profile) {
+                info.artistomtale = Wikiklient.Omtale(
+                    tekst: tekst, tittel: Tekst.rensDiscogsNavn(profil.name ?? info.artistnavn ?? ""), sprak: "discogs",
+                    side: URL(string: "https://www.discogs.com/artist/\(artistId)"))
             }
         }
 
@@ -146,12 +171,30 @@ final class Albuminfolager {
         }
     }
 
+    /// Kjører jobben, men gir nil hvis den ikke er ferdig innen fristen.
+    private static func medTidsgrense<T>(_ sekunder: Double, _ jobb: @escaping @Sendable () async -> T?) async -> T? {
+        await withTaskGroup(of: T?.self) { gruppe in
+            gruppe.addTask { await jobb() }
+            gruppe.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(sekunder * 1_000_000_000))
+                return nil
+            }
+            let forste = await gruppe.next() ?? nil
+            gruppe.cancelAll()
+            return forste
+        }
+    }
+
     /// Discogs bruker koder som [a=Artist] og [l12345] i merknadene.
     static func rensMerknader(_ tekst: String?) -> String? {
         guard var t = tekst?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
         t = t.replacingOccurrences(of: #"\[[a-z]=([^\]]+)\]"#, with: "$1", options: .regularExpression)
         t = t.replacingOccurrences(of: #"\[[a-z]\d+\]"#, with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: #"\[url=[^\]]*\]([^\[]*)\[/url\]"#, with: "$1", options: .regularExpression)
+        // Fet og kursiv blir markdown, som visningen viser som det.
+        t = t.replacingOccurrences(of: #"\[b\](.*?)\[/b\]"#, with: "**$1**", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"\[i\](.*?)\[/i\]"#, with: "*$1*", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"\[/?[a-z]+\]"#, with: "", options: .regularExpression)
         return t.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

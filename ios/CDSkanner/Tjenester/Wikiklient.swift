@@ -1,6 +1,6 @@
 import Foundation
 
-/// Albumomtale fra Wikipedia, funnet via Discogs-ID-en i Wikidata.
+/// Album- og artistomtale fra Wikipedia, funnet via Discogs-ID-ene i Wikidata.
 ///
 /// Wikidata lagrer Discogs master-ID (P1954) og utgave-ID (P2206) på album. Da treffer vi
 /// riktig artikkel uten å gjette på tittelen. Ingen nøkkel trengs.
@@ -8,15 +8,22 @@ enum Wikiklient {
     struct Omtale: Codable, Hashable {
         var tekst: String
         var tittel: String
-        /// «no» eller «en».
+        /// «no» eller «en» for Wikipedia, «discogs» for artistprofilen på Discogs.
         var sprak: String
         var side: URL?
     }
 
     private static let brukeragent = "Skivejeger/1.0 (https://github.com/danjoakim/cd-hylle-skanner)"
 
-    /// Norsk artikkel foretrekkes, ellers engelsk. Gir nil når albumet ikke har artikkel.
-    static func omtale(masterId: Int?, releaseId: Int?) async throws -> Omtale? {
+    /// Resultatet for et album: omtalen hvis albumet har artikkel, og artisten
+    /// (Wikidata-elementet til utøveren, P175) så vi kan falle tilbake på den.
+    struct Albumsvar {
+        var omtale: Omtale?
+        var artistelement: String?
+    }
+
+    /// Norsk artikkel foretrekkes, ellers engelsk.
+    static func omtale(masterId: Int?, releaseId: Int?) async throws -> Albumsvar {
         var element: String?
         if let masterId {
             element = try await wikidataElement(egenskap: "P1954", verdi: masterId)
@@ -24,13 +31,27 @@ enum Wikiklient {
         if element == nil, let releaseId {
             element = try await wikidataElement(egenskap: "P2206", verdi: releaseId)
         }
-        guard let element else { return nil }
+        guard let element else { return Albumsvar() }
 
-        let lenker = try await artikler(for: element)
+        let (lenker, utovere) = try await artikler(for: element)
+        return Albumsvar(omtale: await beste(lenker), artistelement: utovere.first)
+    }
+
+    /// Omtale av artisten, fra Wikidata-elementet eller Discogs artist-ID (P1953).
+    static func artistomtale(element: String?, discogsArtist: Int?) async throws -> Omtale? {
+        var element = element
+        if element == nil, let discogsArtist {
+            element = try await wikidataElement(egenskap: "P1953", verdi: discogsArtist)
+        }
+        guard let element else { return nil }
+        return await beste(try await artikler(for: element).lenker)
+    }
+
+    /// Norske artikler er ofte bare et par setninger. Da er den engelske mer nyttig.
+    private static func beste(_ lenker: [String: String]) async -> Omtale? {
         async let norsk = innledning(lenker["nowiki"], sprak: "no")
         async let engelsk = innledning(lenker["enwiki"], sprak: "en")
         let (no, en) = await (norsk, engelsk)
-        // Norske albumartikler er ofte bare et par setninger. Da er den engelske mer nyttig.
         if let no, no.tekst.count >= 400 || en == nil { return no }
         return en ?? no
     }
@@ -62,24 +83,45 @@ enum Wikiklient {
         return svar.query?.search.first?.title
     }
 
-    private static func artikler(for element: String) async throws -> [String: String] {
+    /// Lenker til norsk og engelsk artikkel, og utøverne (P175) for et album.
+    private static func artikler(for element: String) async throws -> (lenker: [String: String], utovere: [String]) {
         var komponenter = URLComponents(string: "https://www.wikidata.org/w/api.php")!
         komponenter.queryItems = [
             URLQueryItem(name: "action", value: "wbgetentities"),
             URLQueryItem(name: "ids", value: element),
-            URLQueryItem(name: "props", value: "sitelinks"),
+            URLQueryItem(name: "props", value: "sitelinks|claims"),
             URLQueryItem(name: "sitefilter", value: "nowiki|enwiki"),
             URLQueryItem(name: "format", value: "json"),
         ]
         struct Svar: Decodable {
             struct Element: Decodable {
                 struct Lenke: Decodable { let title: String }
+                struct Paastand: Decodable {
+                    struct Hoved: Decodable {
+                        /// Verdien er et objekt for elementer, men tekst eller tall for andre
+                        /// egenskaper. Alt som ikke er et element, blir nil i stedet for feil.
+                        struct Verdi: Decodable {
+                            struct Id: Decodable { let id: String? }
+                            let value: Id?
+                            enum CodingKeys: String, CodingKey { case value }
+                            init(from decoder: Decoder) throws {
+                                let c = try decoder.container(keyedBy: CodingKeys.self)
+                                value = try? c.decode(Id.self, forKey: .value)
+                            }
+                        }
+                        let datavalue: Verdi?
+                    }
+                    let mainsnak: Hoved?
+                }
                 let sitelinks: [String: Lenke]?
+                let claims: [String: [Paastand]]?
             }
             let entities: [String: Element]?
         }
         let svar = try JSONDecoder().decode(Svar.self, from: try await hent(komponenter.url!))
-        return (svar.entities?[element]?.sitelinks ?? [:]).mapValues(\.title)
+        let elementet = svar.entities?[element]
+        let utovere = (elementet?.claims?["P175"] ?? []).compactMap { $0.mainsnak?.datavalue?.value?.id }
+        return ((elementet?.sitelinks ?? [:]).mapValues(\.title), utovere)
     }
 
     /// Hele innledningen til artikkelen (alt før første mellomtittel), som ren tekst.

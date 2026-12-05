@@ -39,6 +39,30 @@ struct AlbuminfoSeksjon: View {
         }
     }
 
+    private func omtaleseksjon(_ omtale: Wikiklient.Omtale, overskrift: String) -> some View {
+        Section {
+            // Wikipedia-teksten er ren tekst; bare Discogs-profilen har formatering.
+            Avsnitt(tekst: omtale.tekst, markdown: omtale.sprak == "discogs")
+                .padding(.vertical, 4)
+        } header: {
+            Text(overskrift)
+        } footer: {
+            // Bygges som ferdig streng, så markdown-lenken tolkes.
+            let kilde: String = {
+                switch omtale.sprak {
+                case "no": return "Wikipedia, «\(omtale.tittel)», CC BY-SA 4.0"
+                case "en": return "engelsk Wikipedia, «\(omtale.tittel)», CC BY-SA 4.0"
+                default: return "artistprofilen på Discogs"
+                }
+            }()
+            if let side = omtale.side {
+                Text(LocalizedStringKey("Kilde: [\(kilde)](\(side.absoluteString))."))
+            } else {
+                Text("Kilde: \(kilde).")
+            }
+        }
+    }
+
     private func ventelinje(_ tekst: String) -> some View {
         HStack(spacing: 10) {
             ProgressView()
@@ -54,20 +78,9 @@ struct AlbuminfoSeksjon: View {
     @ViewBuilder
     private func innhold(_ info: Albuminfo) -> some View {
         if let omtale = info.omtale {
-            Section {
-                Text(omtale.tekst)
-                    .textSelection(.enabled)
-            } header: {
-                Text("Om albumet")
-            } footer: {
-                if let side = omtale.side {
-                    // Bygges som ferdig streng, så markdown-lenken tolkes.
-                    let kilde = omtale.sprak == "no" ? "Wikipedia" : "engelsk Wikipedia"
-                    Text(LocalizedStringKey("Kilde: [\(kilde), «\(omtale.tittel)»](\(side.absoluteString)), CC BY-SA 4.0."))
-                } else {
-                    Text("Kilde: Wikipedia, «\(omtale.tittel)», CC BY-SA 4.0.")
-                }
-            }
+            omtaleseksjon(omtale, overskrift: "Om albumet")
+        } else if let omtale = info.artistomtale {
+            omtaleseksjon(omtale, overskrift: "Om \(info.artistnavn ?? omtale.tittel)")
         }
 
         let sjanger = (info.sjangre + info.stiler).joined(separator: ", ")
@@ -96,10 +109,9 @@ struct AlbuminfoSeksjon: View {
                     }
                 }
                 if let merknader = info.merknader {
-                    Text(merknader)
-                        .font(.footnote)
+                    Avsnitt(tekst: merknader, skrift: .footnote, markdown: true)
                         .foregroundStyle(.secondary)
-                        .lineLimit(8)
+                        .padding(.vertical, 4)
                 }
             } header: {
                 Text(info.omtale == nil ? "Om albumet" : "Denne utgaven")
@@ -134,5 +146,38 @@ struct HentAlbuminfo: ViewModifier {
 extension View {
     func hentAlbuminfo(releaseId: Int?, masterId: Int?) -> some View {
         modifier(HentAlbuminfo(releaseId: releaseId, masterId: masterId))
+    }
+}
+
+/// Tekst delt opp i avsnitt med luft mellom. Fet og kursiv (markdown) vises som det.
+struct Avsnitt: View {
+    let tekst: String
+    var skrift: Font = .body
+    var markdown = false
+
+    private var avsnitt: [String] {
+        tekst.replacingOccurrences(of: "\r\n", with: "\n")
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(avsnitt.enumerated()), id: \.offset) { _, linje in
+                Text(formatert(linje))
+                    .font(skrift)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func formatert(_ linje: String) -> AttributedString {
+        guard markdown else { return AttributedString(linje) }
+        let valg = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: linje, options: valg)) ?? AttributedString(linje)
     }
 }
