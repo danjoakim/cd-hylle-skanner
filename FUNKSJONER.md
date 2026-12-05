@@ -24,7 +24,7 @@ Til bruk i butikken: finn ut hva som står i hylla uten å stå tett inntil.
 | Har du den fra før? | Funn merkes «Har fra før» (samme utgave) eller «Har albumet» (annen utgave), sjekket mot Min samling. | `Samling.eierstatus` |
 | Ønsketreff | Plater på ønskelisten legges øverst med stjerne. | `Onskeliste.swift` |
 | Del listen | Funnene kan deles som tekst (semikolonseparert). | `Skanner.delbarTekst` |
-| Ny økt | Tømmer funn og bilder. Ønskeliste og samling beholdes. | `Skanner.nyOkt` |
+| Tøm listen | Knappen ved «Funnet» (og «Ny økt» i ⋯-menyen) tømmer funn og bilder etter bekreftelse. Ønskeliste og samling beholdes. | `Skanner.nyOkt` |
 | Bilde fra bilderullen | I ⋯-menyen, til testing hjemme og i simulatoren. | `HovedVisning.swift` |
 | Forklarende knapper | Mangler nøkkel eller token, forklarer knappen hva som mangler og leder til innstillingene. | `HovedVisning.Mangler` |
 
@@ -150,3 +150,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-05 | Albumlister: Rolling Stone 500 og 1001 album, med merker, oversikt og filtre. |
 | 2026-12-05 | Selvtitulerte album når bare bandnavnet står på ryggen. |
 | 2026-12-05 | Katalognummer fra ryggen gir riktig utgave. |
+| 2026-12-05 | «Tøm listen»-knapp ved «Funnet», så hele listen kan tømmes etter et søk. |

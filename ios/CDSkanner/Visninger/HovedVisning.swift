@@ -111,7 +111,7 @@ struct HovedVisning: View {
                         }
                     }
                 } else {
-                    Section("Funnet (\(skanner.funn.count))") {
+                    Section {
                         ForEach(sorterteFunn) { funn in
                             NavigationLink(value: funn.id) {
                                 FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: visFormat,
@@ -123,6 +123,14 @@ struct HovedVisning: View {
                                     skanner.fjern(funn.id)
                                 }
                             }
+                        }
+                    } header: {
+                        HStack {
+                            Text("Funnet (\(skanner.funn.count))")
+                            Spacer()
+                            Button("Tøm listen") { bekreftNyOkt = true }
+                                .font(.subheadline.weight(.semibold))
+                                .textCase(nil)
                         }
                     }
                 }
@@ -163,7 +171,7 @@ struct HovedVisning: View {
             .safeAreaInset(edge: .bottom) {
                 handlingsknapper
             }
-            .confirmationDialog("Starte en ny økt?", isPresented: $bekreftNyOkt, titleVisibility: .visible) {
+            .confirmationDialog("Tømme listen og starte på nytt?", isPresented: $bekreftNyOkt, titleVisibility: .visible) {
                 Button("Tøm listen", role: .destructive) {
                     skanner.nyOkt()
                 }
