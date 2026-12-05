@@ -6,3 +6,4 @@
 - Discogs: maks 60 kall/min. All trafikk går gjennom `DiscogsKlient` (actor med innebygd venting).
 - Brukergrensesnitt, kode og kommentarer er på norsk (bokmål). Unngå æøå i fil- og typenavn.
 - `prototype/` er eldre forsøk og brukes bare som referanse.
+- `FUNKSJONER.md` er oversikten over alle funksjoner, hva som står igjen, og loggen. Oppdater den i samme commit når en funksjon legges til, endres eller fjernes.

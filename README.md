@@ -2,6 +2,8 @@
 
 En iPhone-app for å finne ut hvilke CD-er som står i en bruktbutikk, uten å måtte stå tett inntil hylla.
 
+**Alle funksjoner, hva som står igjen, og loggen: se [FUNKSJONER.md](FUNKSJONER.md).**
+
 Ta bilde av CD-ryggene, enten de står i en hylle, ligger i en kasse eller i en bunke. Appen leser ryggene med en bildemodell, slår opp hvert funn på Discogs og viser en liste med album, år, omslag og laveste pris. Plater på ønskelisten legges øverst.
 
 ## Slik fungerer det

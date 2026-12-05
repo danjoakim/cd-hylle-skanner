@@ -1,0 +1,152 @@
+# Skivejeger – funksjoner og logg
+
+Oversikt over alt appen kan, hvor det ligger i koden, og hva som står igjen.
+Oppdateres hver gang en funksjon legges til eller endres.
+
+Sist oppdatert: 5. desember 2026
+
+---
+
+## 1. Jakt (fanen «Jakt»)
+
+Til bruk i butikken: finn ut hva som står i hylla uten å stå tett inntil.
+
+| Funksjon | Hva den gjør | Kode |
+|---|---|---|
+| Bilde av rygger | Ta bilde av CD-, LP- eller kassettrygger i hylle, kasse eller bunke. Bildemodellen (Gemini eller Mistral) leser artist, album, format og katalognummer. | `Skanner.swift`, `Bildeklienter.swift`, `skanneprompt.txt` |
+| Flere bilder per økt | Funn fra alle bilder slås sammen, også mot gjenskinn. Appen sier fra når mange rygger var uleselige. | `Skanner.slaSammen` |
+| Formatvalg | «Leter etter»: Alle, CD, LP eller Kassett. Styrer instruksen og Discogs-søket. | `Formatvalg` i `Modeller.swift` |
+| Discogs-oppslag | Hvert funn bekreftes på Discogs: riktig navn, år, omslag og laveste pris. | `DiscogsKlient.finnUtgivelse` |
+| Katalognummer | Katalognummeret på ryggen søkes først, så riktig utgave velges (Thriller og Thriller 25 skilles). Ulike katalognumre blir ulike funn. | `finnUtgivelse`, `finnKatalognummer`, `Skanner.erSamme` |
+| Selvtitulerte album | Står bare bandnavnet på ryggen, prøves albumet med samme navn som bandet. Merkes «antatt selvtitulert». | `Skanner.kjorDiscogs` |
+| Strekkode i bilde | Strekkoder i vanlige bilder leses først og gir nøyaktig utgave uten bildemodell. | `Strekkodeleser.swift` |
+| Live strekkodeskanning | «Strekkode»: hold baksiden foran kameraet. Bipp og vibrasjon, plate etter plate. | `StrekkodeVisning.swift`, `Bipper.swift`, `bipp.wav` |
+| Har du den fra før? | Funn merkes «Har fra før» (samme utgave) eller «Har albumet» (annen utgave), sjekket mot Min samling. | `Samling.eierstatus` |
+| Ønsketreff | Plater på ønskelisten legges øverst med stjerne. | `Onskeliste.swift` |
+| Del listen | Funnene kan deles som tekst (semikolonseparert). | `Skanner.delbarTekst` |
+| Ny økt | Tømmer funn og bilder. Ønskeliste og samling beholdes. | `Skanner.nyOkt` |
+| Bilde fra bilderullen | I ⋯-menyen, til testing hjemme og i simulatoren. | `HovedVisning.swift` |
+| Forklarende knapper | Mangler nøkkel eller token, forklarer knappen hva som mangler og leder til innstillingene. | `HovedVisning.Mangler` |
+
+## 2. Min samling (fanen «Samling»)
+
+Platene du eier. Virker uten Discogs-konto.
+
+| Funksjon | Hva den gjør | Kode |
+|---|---|---|
+| Egen samling | Lagres på telefonen og kommer med i iCloud-sikkerhetskopien. | `Samling.swift` (`min-samling.json`) |
+| Bipp inn platene | Strekkodeskanner i samlingsmodus: platene går rett i samlingen, ikke i jakten. | `StrekkodeVisning(samlingsmodus:)` |
+| Skriv inn selv | Artist, album, format og år for hånd. Kan også redigeres senere. | `NyPlateVisning` |
+| Hent fra Discogs | Henter Discogs-samlingen og legger inn platene som mangler. Fjerner aldri noe. | `Samling.hentFraDiscogs` |
+| Legg på Discogs også | Valg i innstillingene: nye plater legges også i Discogs-samlingen. | `Innstillinger.speilTilDiscogs` |
+| Rutenett og liste | Omslag i rutenett med format og terning, eller liste. | `SamlingVisning.swift` |
+| Søk, filtre, sortering | Søk på artist og album. Filtre: Alle, CD, LP, Kassett, Uten terning, RS 500, 1001. Sortering: sist lagt til, artist, album, terningkast. | `SamlingVisning.swift` |
+| Legg i samlingen fra jakten | Fra detaljsiden til et funn. | `FunnDetaljVisning.samlingsseksjon` |
+| Fjern fra samlingen | Bare i appen, ikke på Discogs. Terning og anmeldelse beholdes. | `SamlingsplateVisning` |
+
+## 3. Om albumet (detaljsiden)
+
+| Funksjon | Hva den gjør | Kode |
+|---|---|---|
+| Omtale fra Wikipedia | Hele innledningen av artikkelen, norsk først, engelsk når den norske er svært kort. Artikkelen finnes via Discogs-ID i Wikidata, ikke ved å gjette på tittelen. | `Wikiklient.swift`, `Albuminfo.swift` |
+| Omtale av artisten | Når albumet ikke har artikkel: artistens Wikipedia-artikkel, ellers artistprofilen på Discogs. | `Wikiklient.artistomtale`, `DiscogsKlient.artistprofil` |
+| Sjanger, spor, merknader | Fra Discogs, for akkurat denne utgaven. | `DiscogsKlient.utgave` |
+| Avsnitt og formatering | Teksten vises i avsnitt. Fet og kursiv fra Discogs beholdes. | `Avsnitt` i `AlbuminfoSeksjon.swift` |
+| Lagres på telefonen | 90 dager, så den vises uten dekning. Tidsgrense 25 sekunder, og Discogs-delen prøves igjen hvis den ikke kom med. | `Albuminfolager` |
+
+## 4. Terningkast og anmeldelser
+
+| Funksjon | Hva den gjør | Kode |
+|---|---|---|
+| Din terning | 1–6 på detaljsiden. Trykk igjen for å fjerne. Gjelder albumet uansett utgave. | `Vurderinger.swift` |
+| Anmeldelse | Så lang du vil, med ordtelling. Lagres mens du skriver. | `AnmeldelseVisning.swift` |
+| Norske anmeldere (prøveversjon) | «Finn norske terningkast»: Gemini med Google-søk finner norske anmeldelser. Bare treff med lenke til et nettsted fra søket vises. Kun når du trykker. | `Anmelderklient.swift`, `Kritikere.swift`, `KritikerSeksjon.swift` |
+
+## 5. Albumlister
+
+| Funksjon | Hva den gjør | Kode |
+|---|---|---|
+| Rolling Stone 500 | 2023-utgaven, med plassering («RS 500 #42»). | `lister.json`, `Albumlister.swift` |
+| 1001 album du må høre før du dør | Første utgave (2005), som den norske boka fra 2006 bygger på. | `lister.json` |
+| Merker | På funn i jakten, plater i samlingen og detaljsider. Matcher på Discogs-master, ellers artist og tittel. | `Listemerker` i `ListeVisning.swift` |
+| Oversikt | «Du har x av 500», med Har, Mangler og Alle. | `ListeOversiktVisning` |
+| Henting | Workflowen «lister» henter listene fra MusicBrainz (ca. 40 minutter), lagrer `lister.json` og sender appen til TestFlight. | `tools/hent_lister.py`, `.github/workflows/lister.yml` |
+
+## 6. Ønskeliste (fanen «Ønskeliste»)
+
+| Funksjon | Hva den gjør | Kode |
+|---|---|---|
+| Artister og album | Uten album gjelder alle plater med artisten. Tåler små skrivefeil i lesingen. | `Onskeliste.swift`, `OnskelisteVisning.swift` |
+| Fra detaljsiden | «Legg [artist] i ønskelisten», og «Legg i ønskelisten på Discogs». | `FunnDetaljVisning.swift` |
+
+## 7. Innstillinger
+
+- Bildemodell: Gemini (standard `gemini-3.8-flash`) eller Mistral (`mistral-medium-latest`), med egen nøkkel.
+- Discogs-token og valuta for pris (EUR, USD, GBP, SEK. Discogs har ikke NOK).
+- Discogs-samling: konto, sist hentet, «Hent samlingen fra Discogs», «Legg nye plater på Discogs også».
+- Bippelyd ved strekkode (vibrasjon uansett, lyden følger lydløs-bryteren).
+- Nøkler og token lagres i iOS-nøkkelringen, aldri i koden eller på GitHub.
+
+## 8. Utseende
+
+- Navnet Skivejeger i Playfair Display Black Italic.
+- App-ikon: jegeren med hatt, bart og lupe på grønn bakgrunn.
+- Aksentfarge #B4410F.
+- Skisser av skjermene ligger i designlerretet «CD-skanner – skjermbilder».
+
+## 9. Bygg og levering
+
+- `bygg.yml`: kompilerer ved hver push til `ios/` (macos-15-intel).
+- `testflight.yml`: bygger og laster opp til TestFlight (macos-26, Xcode 26). Startes for hånd eller av listejobben.
+- `lister.yml`: henter albumlistene fra MusicBrainz.
+- Repoet er offentlig, så GitHub Actions er gratis.
+- `tools/sammenlign_modeller.py`: sammenligner Gemini og Mistral på egne bilder, med Discogs-bekreftelse og katalognummer.
+
+## 10. Lagring på telefonen
+
+Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det synkroniseres ikke mellom enheter.
+
+| Fil | Innhold |
+|---|---|
+| `min-samling.json` | Samlingen |
+| `vurderinger.json` | Terningkast og anmeldelser |
+| `onskeliste.json` | Ønskelisten |
+| `okt.json` | Funnene i jakten |
+| `albuminfo-3.json` | Omtaler, sjanger og spor |
+| `kritikere.json` | Norske terningkast |
+
+---
+
+## Står igjen / ideer
+
+- **Nøkler for andre brukere:** en serverfunksjon (for eksempel Supabase i EU) som kaller Gemini, så vanlige brukere slipper egne nøkler. Må på plass før andre enn deg får appen.
+- **Synk mellom enheter:** SwiftData med iCloud, når det trengs.
+- **Magasinside i WordPress:** anmeldelser i egen artikkelmal. Krever at anmeldelsene ligger i en database på en server.
+- **Profiler og flere anmeldere.**
+- **Teste lesekvaliteten:** Gemini mot Mistral mot Apples modell.
+- **Norske terningkast:** se om prøveversjonen treffer godt nok, og vurder å legge inn karakterer for hånd.
+- **Rettigheter før App Store:** sjekk bruken av listene og Discogs-omslag før appen gjøres offentlig.
+- Gul varseltrekant ved TestFlight-opplasting er ikke sjekket.
+
+---
+
+## Logg
+
+| Dato | Endring |
+|---|---|
+| 2026-05 | Prototype i Cursor: Expo-app, Gemini-backend og EasyOCR (`prototype/`). |
+| 2026-12-04 | iPhone-app i SwiftUI: bildemodell og Discogs uten server. |
+| 2026-12-04 | «Fra bilder» fjernet fra hovedknappene. Formatvalg: Alle, CD, LP, kassett. |
+| 2026-12-04 | Strekkodelesing i bilder, og live strekkodeskanning med bippelyd. |
+| 2026-12-04 | Discogs-samling: dublettvarsel, legg i samling og ønskeliste. |
+| 2026-12-04 | Terningkast og anmeldelse på egne plater. |
+| 2026-12-04 | Bygg i GitHub: kompilering ved push og TestFlight. |
+| 2026-12-04 | Navnet Skivejeger, jegeren som app-ikon, Playfair Display i tittelen. |
+| 2026-12-04 | Knappene forklarer hva som mangler i stedet for å være grå. |
+| 2026-12-04 | Min samling: egen samling i appen, fanelinje (Jakt, Samling, Ønskeliste). |
+| 2026-12-04 | Om albumet: omtale fra Wikipedia, sjanger og spor fra Discogs. |
+| 2026-12-04 | Norske terningkast ved siden av din egen terning (prøveversjon). |
+| 2026-12-05 | Omtalen hentes uavhengig av visningen, med tidsgrense, i avsnitt, og med artistomtale når albumet mangler artikkel. |
+| 2026-12-05 | Albumlister: Rolling Stone 500 og 1001 album, med merker, oversikt og filtre. |
+| 2026-12-05 | Selvtitulerte album når bare bandnavnet står på ryggen. |
+| 2026-12-05 | Katalognummer fra ryggen gir riktig utgave. |
