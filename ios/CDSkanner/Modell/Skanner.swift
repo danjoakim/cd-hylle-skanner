@@ -334,8 +334,23 @@ final class Skanner {
         Task { await kjorDiscogs(klient) }
     }
 
+    /// Funn der prisen er forsøkt hentet i denne økten, så de ikke spørres om igjen.
+    private var prisForsokt: Set<UUID> = []
+
+    /// Discogs tillater ett kall i sekundet. Alle funn slås opp først, så listen fylles raskt;
+    /// prisene hentes etterpå. Nye funn fra et nytt bilde går foran prisene.
     private func kjorDiscogs(_ klient: DiscogsKlient) async {
-        while let f = funn.first(where: { $0.status == .venter }) {
+        while true {
+            guard let f = funn.first(where: { $0.status == .venter }) else {
+                guard let manglerPris = funn.first(where: {
+                    $0.treff != nil && $0.pris == nil && !prisForsokt.contains($0.id)
+                }), let release = manglerPris.treff?.releaseId else { break }
+                prisForsokt.insert(manglerPris.id)
+                let pris = try? await klient.pris(releaseId: release)
+                oppdaterFunn(manglerPris.id) { $0.pris = pris }
+                lagre()
+                continue
+            }
             let id = f.id
             oppdaterFunn(id) { $0.status = .soker }
 
@@ -365,10 +380,6 @@ final class Skanner {
                             $0.antattSelvtitulert = selvtitulert != nil ? true : nil
                         }
                         slaSammenDuplikat(id)
-                        if funn.contains(where: { $0.id == id }) {
-                            let pris = try? await klient.pris(releaseId: treff.releaseId)
-                            oppdaterFunn(id) { $0.pris = pris }
-                        }
                     } else {
                         oppdaterFunn(id) {
                             $0.korrigertArtist = navn
@@ -386,10 +397,6 @@ final class Skanner {
                         $0.status = .funnet
                     }
                     slaSammenDuplikat(id)
-                    if funn.contains(where: { $0.id == id }) {
-                        let pris = try? await klient.pris(releaseId: treff.releaseId)
-                        oppdaterFunn(id) { $0.pris = pris }
-                    }
                 } else {
                     oppdaterFunn(id) { $0.status = .ikkeFunnet }
                 }
