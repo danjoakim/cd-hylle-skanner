@@ -124,6 +124,9 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 - **Synk mellom enheter:** SwiftData med iCloud, når det trengs.
 - **Magasinside i WordPress:** anmeldelser i egen artikkelmal. Krever at anmeldelsene ligger i en database på en server.
 - **Profiler og flere anmeldere.**
+- **Eget kamera mot gjenskinn:** dempet eksponering (omtrent −0,7 trinn) og varsel om gjenskinn i søkeren («vipp telefonen litt»). Venter etter ønske (5. des. 2026).
+- **Høyere oppløsning eller bildet delt i to** for lengre rekkevidde. Ikke bestemt.
+- **Mindre tenking i bildemodellen** for raskere lesing, hvis lesingen er det som tar tid. Må testes mot lesekvaliteten.
 - **Teste lesekvaliteten:** Gemini mot Mistral mot Apples modell.
 - **Norske terningkast:** se om prøveversjonen treffer godt nok, og vurder å legge inn karakterer for hånd.
 - **Rettigheter før App Store:** sjekk bruken av listene og Discogs-omslag før appen gjøres offentlig.
