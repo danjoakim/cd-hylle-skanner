@@ -415,6 +415,10 @@ struct FunnRad: View {
             case .nei:
                 EmptyView()
             }
+            if funn.antattSelvtitulert == true {
+                Text("· antatt selvtitulert")
+                    .foregroundStyle(Color.aksent)
+            }
             if funn.erUsikker {
                 Text("· usikker lesing")
                     .foregroundStyle(Color.aksent)

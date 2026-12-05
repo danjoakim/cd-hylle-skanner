@@ -323,9 +323,29 @@ final class Skanner {
             do {
                 if f.lestAlbum.isEmpty {
                     let navn = try await klient.finnArtist(f.lestArtist)
-                    oppdaterFunn(id) {
-                        $0.korrigertArtist = navn
-                        $0.status = navn == nil ? .ikkeFunnet : .bareArtist
+                    // Står bare bandnavnet på ryggen, er albumet ofte selvtitulert
+                    // (Rage Against the Machine, Madrugada, Jimmy Eat World …).
+                    let artist = navn ?? f.lestArtist
+                    let selvtitulert = artist.isEmpty ? nil : try await klient.finnUtgivelse(
+                        artist: artist, album: artist,
+                        format: f.lestFormat.flatMap(Formatvalg.discogsFormat(forLest:)) ?? innstillinger.formatvalg.discogsFormat)
+                    if let treff = selvtitulert, Tekst.likhet(treff.album, artist) >= 0.85 {
+                        oppdaterFunn(id) {
+                            $0.korrigertArtist = navn
+                            $0.treff = treff
+                            $0.status = .funnet
+                            $0.antattSelvtitulert = true
+                        }
+                        slaSammenDuplikat(id)
+                        if funn.contains(where: { $0.id == id }) {
+                            let pris = try? await klient.pris(releaseId: treff.releaseId)
+                            oppdaterFunn(id) { $0.pris = pris }
+                        }
+                    } else {
+                        oppdaterFunn(id) {
+                            $0.korrigertArtist = navn
+                            $0.status = navn == nil ? .ikkeFunnet : .bareArtist
+                        }
                     }
                 } else if let treff = try await klient.finnUtgivelse(
                     artist: f.lestArtist,

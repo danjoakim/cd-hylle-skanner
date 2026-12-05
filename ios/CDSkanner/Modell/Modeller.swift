@@ -182,6 +182,8 @@ struct Funn: Identifiable, Codable, Hashable {
     var strekkode: String?
     /// Hvor mange Discogs-utgaver som deler strekkoden (som regel 1).
     var utgaverMedKoden: Int?
+    /// Bare bandnavnet sto på ryggen, og vi fant et selvtitulert album.
+    var antattSelvtitulert: Bool?
 
     var artist: String { treff?.artist ?? korrigertArtist ?? lestArtist }
     var album: String { treff?.album ?? lestAlbum }

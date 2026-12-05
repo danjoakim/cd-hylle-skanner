@@ -55,6 +55,11 @@ struct FunnDetaljVisning: View {
                             LabeledContent("Til salgs nå", value: "\(antall)")
                         }
                     }
+                    if funn.antattSelvtitulert == true {
+                        Text("Bare bandnavnet sto på ryggen, så appen antar at det er albumet med samme navn som bandet. Sjekk omslaget.")
+                            .font(.footnote)
+                            .foregroundStyle(Color.aksent)
+                    }
                     if let kode = funn.strekkode {
                         LabeledContent("Strekkode", value: kode)
                         if let antall = funn.utgaverMedKoden, antall > 1 {
