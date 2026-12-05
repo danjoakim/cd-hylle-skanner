@@ -5,6 +5,8 @@ import VisionKit
 /// I samlingsmodus går platene rett inn i Min samling i stedet for i jakten.
 struct StrekkodeVisning: View {
     var samlingsmodus = false
+    /// Platen i samlingen som skal byttes til utgaven du bipper (feil utgave).
+    var erstatter: UUID? = nil
 
     @Environment(Skanner.self) private var skanner
     @Environment(Innstillinger.self) private var innstillinger
@@ -119,6 +121,9 @@ struct StrekkodeVisning: View {
     }
 
     private var overskrift: String {
+        if erstatter != nil {
+            return "Bipp strekkoden på platen din"
+        }
         if skannetIRunden.isEmpty {
             return samlingsmodus ? "Bipp inn platene du eier" : "Hold strekkoden foran kameraet"
         }
@@ -135,7 +140,24 @@ struct StrekkodeVisning: View {
         case .feil(let melding):
             return (.feil(melding), nil)
         case .funnet(let resultat):
-            let plate = Samlingsplate(treff: resultat.treff, strekkode: kode)
+            let treff = resultat.treff
+            // Bytt utgave på platen du valgte.
+            if let erstatter {
+                let beskjed = await samling.byttUtgave(erstatter, til: treff, strekkode: kode,
+                                                        discogs: skanner.speilklient(), fjernGammelPaDiscogs: true)
+                Task {
+                    try? await Task.sleep(nanoseconds: 1_800_000_000)
+                    lukk()
+                }
+                return (.iSamlingen(erstatter), beskjed)
+            }
+            // Samme album der utgaven var gjettet: rett den.
+            if let gjettet = samling.gjettetUtgave(releaseId: treff.releaseId, masterId: treff.masterId) {
+                let beskjed = await samling.byttUtgave(gjettet.id, til: treff, strekkode: kode,
+                                                        discogs: skanner.speilklient(), fjernGammelPaDiscogs: false)
+                return (.iSamlingen(gjettet.id), beskjed)
+            }
+            let plate = Samlingsplate(treff: treff, strekkode: kode)
             if let finnes = samling.plater.first(where: { $0.releaseId == plate.releaseId }) {
                 return (.iSamlingen(finnes.id), ("Du har denne fra før", true))
             }
@@ -150,6 +172,13 @@ struct StrekkodeVisning: View {
               let funn = skanner.funn.first(where: { $0.id == id }),
               let treff = funn.treff
         else { return nil }
+
+        // Albumet ligger i samlingen med gjettet utgave: strekkoden retter den.
+        if leggRettISamling, let kode = funn.strekkode,
+           let gjettet = samling.gjettetUtgave(releaseId: treff.releaseId, masterId: treff.masterId) {
+            return await samling.byttUtgave(gjettet.id, til: treff, strekkode: kode,
+                                            discogs: skanner.speilklient(), fjernGammelPaDiscogs: false)
+        }
 
         switch samling.eierstatus(for: funn) {
         case .harUtgaven:

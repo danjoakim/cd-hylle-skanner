@@ -20,7 +20,7 @@ Til bruk i butikken: finn ut hva som står i hylla uten å stå tett inntil.
 | Katalognummer | Katalognummeret på ryggen søkes først, så riktig utgave velges (Thriller og Thriller 25 skilles). Ulike katalognumre blir ulike funn. | `finnUtgivelse`, `finnKatalognummer`, `Skanner.erSamme` |
 | Selvtitulerte album | Står bare bandnavnet på ryggen, prøves albumet med samme navn som bandet. Merkes «antatt selvtitulert». | `Skanner.kjorDiscogs` |
 | Strekkode i bilde | Strekkoder i vanlige bilder leses først og gir nøyaktig utgave uten bildemodell. | `Strekkodeleser.swift` |
-| Live strekkodeskanning | «Strekkode»: hold baksiden foran kameraet. Bipp og vibrasjon, plate etter plate. | `StrekkodeVisning.swift`, `Bipper.swift`, `bipp.wav` |
+| Live strekkodeskanning | «Strekkode»: hold baksiden foran kameraet. Bipp og vibrasjon, plate etter plate. Deler flere pressinger koden, velges riktig format og deretter norsk, skandinavisk eller europeisk utgave. | `StrekkodeVisning.swift`, `Bipper.swift`, `bipp.wav` |
 | Har du den fra før? | Funn merkes «Har fra før» (samme utgave) eller «Har albumet» (annen utgave), sjekket mot Min samling. | `Samling.eierstatus` |
 | Ønsketreff | Plater på ønskelisten legges øverst med stjerne. | `Onskeliste.swift` |
 | Del listen | Funnene kan deles som tekst (semikolonseparert). | `Skanner.delbarTekst` |
@@ -43,6 +43,7 @@ Platene du eier. Virker uten Discogs-konto.
 | Søk, filtre, sortering | Søk på artist og album. Filtre: Alle, CD, LP, Kassett, Uten terning, RS 500, 1001. Sortering: sist lagt til, artist, album, terningkast. | `SamlingVisning.swift` |
 | Legg i samlingen fra jakten | Fra detaljsiden til et funn. | `FunnDetaljVisning.samlingsseksjon` |
 | Fjern fra samlingen | Bare i appen, ikke på Discogs. Terning og anmeldelse beholdes. | `SamlingsplateVisning` |
+| Riktig utgave | Utgaver gjettet ut fra tittelen legges ikke på Discogs. Bipper du strekkoden senere, rettes platen og legges på Discogs. «Bipp strekkoden for riktig utgave» på detaljsiden bytter utgaven, også på Discogs (den gamle fjernes). | `Samling.byttUtgave`, `StrekkodeVisning(erstatter:)` |
 
 ## 3. Om albumet (detaljsiden)
 
@@ -152,3 +153,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-05 | Katalognummer fra ryggen gir riktig utgave. |
 | 2026-12-05 | «Tøm listen»-knapp ved «Funnet», så hele listen kan tømmes etter et søk. |
 | 2026-12-05 | Norske og europeiske utgaver foretrekkes når bare tittelen er lest, og gjettede utgaver merkes. |
+| 2026-12-05 | Gjettede utgaver holdes unna Discogs. Strekkoden retter utgaven, og feil utgave kan byttes ut også på Discogs. |

@@ -110,12 +110,19 @@ actor DiscogsKlient {
             ])
             let resultater = (try? JSONDecoder().decode(Sokesvar.self, from: data))?.results ?? []
             let kandidater = resultater.compactMap(DiscogsTreff.init(sokeresultat:))
-            guard let forste = kandidater.first else { continue }
+            guard !kandidater.isEmpty else { continue }
 
-            let iRiktigFormat = format.flatMap { onsket in
-                kandidater.first { k in k.format.contains { $0.caseInsensitiveCompare(onsket) == .orderedSame } }
-            }
-            return Strekkodetreff(treff: iRiktigFormat ?? forste, antallUtgaver: kandidater.count)
+            // Flere pressinger kan dele strekkode. Velg riktig format først, så utgaver
+            // som er vanlige i norske butikker (Norge, Skandinavia, Europa).
+            let iRiktigFormat = format.map { onsket in
+                kandidater.filter { k in k.format.contains { $0.caseInsensitiveCompare(onsket) == .orderedSame } }
+            } ?? []
+            let utvalg = iRiktigFormat.isEmpty ? kandidater : iRiktigFormat
+            let beste = utvalg.enumerated().max { a, b in
+                // Ved lik landbonus vinner den Discogs rangerte først.
+                (DiscogsKlient.landbonus(a.element.land), -a.offset) < (DiscogsKlient.landbonus(b.element.land), -b.offset)
+            }!.element
+            return Strekkodetreff(treff: beste, antallUtgaver: kandidater.count)
         }
         return nil
     }
@@ -237,6 +244,23 @@ actor DiscogsKlient {
     /// Legger utgivelsen i samlingen, i mappen «Uncategorized» (1).
     func leggISamling(bruker: String, releaseId: Int) async throws {
         _ = try await hent("/users/\(stikomponent(bruker))/collection/folders/1/releases/\(releaseId)", [], metode: "POST")
+    }
+
+    /// Fjerner ett eksemplar av utgivelsen fra samlingen, uansett mappe.
+    /// Gir false hvis utgivelsen ikke lå i samlingen.
+    func fjernFraSamling(bruker: String, releaseId: Int) async throws -> Bool {
+        let data = try await hent("/users/\(stikomponent(bruker))/collection/releases/\(releaseId)", [])
+        struct Svar: Decodable {
+            struct Eksemplar: Decodable {
+                let instance_id: Int
+                let folder_id: Int
+            }
+            let releases: [Eksemplar]?
+        }
+        guard let eksemplar = try JSONDecoder().decode(Svar.self, from: data).releases?.first else { return false }
+        _ = try await hent("/users/\(stikomponent(bruker))/collection/folders/\(eksemplar.folder_id)/releases/\(releaseId)/instances/\(eksemplar.instance_id)",
+                           [], metode: "DELETE")
+        return true
     }
 
     /// Legger utgivelsen i ønskelisten (wantlist) på Discogs.

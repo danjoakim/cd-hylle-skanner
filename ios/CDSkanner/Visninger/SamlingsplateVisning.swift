@@ -7,8 +7,10 @@ struct SamlingsplateVisning: View {
     @Environment(Samling.self) private var samling
     @Environment(Vurderinger.self) private var vurderinger
     @Environment(Albumlister.self) private var albumlister
+    @Environment(Innstillinger.self) private var innstillinger
     @Environment(\.dismiss) private var lukk
     @State private var rediger = false
+    @State private var byttUtgave = false
     @State private var bekreftFjern = false
 
     var body: some View {
@@ -46,6 +48,10 @@ struct SamlingsplateVisning: View {
                 }
             }
 
+            if plate.releaseId != nil {
+                utgaveseksjon(plate)
+            }
+
             ListeSeksjon(treff: albumlister.treff(for: plate))
 
             if let release = plate.releaseId {
@@ -77,10 +83,49 @@ struct SamlingsplateVisning: View {
         .sheet(isPresented: $rediger) {
             NyPlateVisning(plate: plate)
         }
+        .fullScreenCover(isPresented: $byttUtgave) {
+            StrekkodeVisning(samlingsmodus: true, erstatter: plate.id)
+        }
         .confirmationDialog("Fjerne platen fra samlingen?", isPresented: $bekreftFjern, titleVisibility: .visible) {
             Button("Fjern", role: .destructive) {
                 samling.fjern(plate.id)
                 lukk()
+            }
+        }
+    }
+}
+
+extension SamlingsplateVisning {
+    @ViewBuilder
+    func utgaveseksjon(_ plate: Samlingsplate) -> some View {
+        Section {
+            switch plate.utgaveBekreftet {
+            case true?:
+                Label(plate.strekkode != nil ? "Bekreftet med strekkode" : "Fra Discogs-samlingen din",
+                      systemImage: "checkmark.seal.fill")
+                    .foregroundStyle(Color.aksent)
+            case false?:
+                Label("Gjettet ut fra tittelen", systemImage: "questionmark.circle")
+                    .foregroundStyle(Color.aksent)
+            case nil:
+                Label("Ikke bekreftet", systemImage: "questionmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+            if innstillinger.harDiscogs {
+                Button {
+                    byttUtgave = true
+                } label: {
+                    Label(plate.utgaveBekreftet == true ? "Feil utgave? Bipp strekkoden" : "Bipp strekkoden for riktig utgave",
+                          systemImage: "barcode.viewfinder")
+                }
+            }
+        } header: {
+            Text("Utgave")
+        } footer: {
+            if plate.utgaveBekreftet == false {
+                Text("Gjettede utgaver legges ikke på Discogs. Bipp strekkoden, så rettes utgaven og platen legges på Discogs.")
+            } else if innstillinger.harDiscogs && innstillinger.speilTilDiscogs {
+                Text("Bipper du en annen utgave, byttes den ut her og i Discogs-samlingen din: den gamle fjernes og den riktige legges inn.")
             }
         }
     }

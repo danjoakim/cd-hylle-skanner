@@ -24,10 +24,14 @@ struct Samlingsplate: Identifiable, Codable, Hashable {
     var omslag: URL?
     var strekkode: String?
     var lagtTil = Date()
+    /// true: utgaven er sikker (strekkode eller hentet fra Discogs-samlingen).
+    /// false: utgaven er gjettet ut fra tittelen og legges ikke på Discogs før den er bekreftet.
+    /// nil: lagt inn før dette ble registrert, eller skrevet inn for hånd.
+    var utgaveBekreftet: Bool?
 
     init(artist: String, album: String, format: String, aar: String? = nil, releaseId: Int? = nil,
          masterId: Int? = nil, miniatyr: URL? = nil, omslag: URL? = nil, strekkode: String? = nil,
-         lagtTil: Date = Date()) {
+         lagtTil: Date = Date(), utgaveBekreftet: Bool? = nil) {
         self.artist = artist
         self.album = album
         self.format = format
@@ -38,13 +42,29 @@ struct Samlingsplate: Identifiable, Codable, Hashable {
         self.omslag = omslag
         self.strekkode = strekkode
         self.lagtTil = lagtTil
+        self.utgaveBekreftet = utgaveBekreftet
     }
 
     init(treff: DiscogsTreff, strekkode: String? = nil) {
         self.init(artist: treff.artist, album: treff.album,
                   format: Formatvalg.merke(for: treff.format.first ?? "") ?? "",
                   aar: treff.aar, releaseId: treff.releaseId, masterId: treff.masterId,
-                  miniatyr: treff.miniatyr, omslag: treff.omslag, strekkode: strekkode)
+                  miniatyr: treff.miniatyr, omslag: treff.omslag, strekkode: strekkode,
+                  utgaveBekreftet: strekkode != nil)
+    }
+
+    /// Bytter til en annen utgave av albumet. Beholder plass i samlingen og når den ble lagt til.
+    mutating func bytt(til treff: DiscogsTreff, strekkode: String?) {
+        artist = treff.artist
+        album = treff.album
+        format = Formatvalg.merke(for: treff.format.first ?? "") ?? format
+        aar = treff.aar
+        releaseId = treff.releaseId
+        masterId = treff.masterId ?? masterId
+        miniatyr = treff.miniatyr
+        omslag = treff.omslag
+        self.strekkode = strekkode ?? self.strekkode
+        utgaveBekreftet = strekkode != nil ? true : utgaveBekreftet
     }
 
     init(funn: Funn) {
@@ -161,7 +181,7 @@ final class Samling {
                     format: element.format.lazy.compactMap { Formatvalg.merke(for: $0) }.first ?? "",
                     aar: element.aar, releaseId: element.releaseId, masterId: element.masterId,
                     miniatyr: element.miniatyr, omslag: element.omslag,
-                    lagtTil: element.lagtTil ?? Date()))
+                    lagtTil: element.lagtTil ?? Date(), utgaveBekreftet: true))
                 releaseIds.insert(element.releaseId)
                 nye += 1
             }
@@ -181,12 +201,57 @@ final class Samling {
     func leggInn(_ plate: Samlingsplate, discogs klient: DiscogsKlient?) async -> (tekst: String, erVarsel: Bool) {
         guard leggTil(plate) else { return ("Du har denne fra før", true) }
         guard let klient, let release = plate.releaseId else { return ("Lagt i samlingen", false) }
+        // En gjettet utgave skal ikke havne på Discogs: da får du henvendelser om feil plate.
+        guard plate.utgaveBekreftet == true else {
+            return ("Lagt i samlingen. Utgaven er gjettet, så den legges på Discogs når du bipper strekkoden.", false)
+        }
         do {
             try await leggIDiscogs(releaseId: release, med: klient)
             return ("Lagt i samlingen og på Discogs", false)
         } catch {
             return ("Lagt i samlingen, men ikke på Discogs: \(error.localizedDescription)", true)
         }
+    }
+
+    /// Platen med samme album der utgaven bare er gjettet. Den kan rettes med strekkoden.
+    func gjettetUtgave(releaseId: Int, masterId: Int?) -> Samlingsplate? {
+        plater.first { plate in
+            plate.utgaveBekreftet == false &&
+            (plate.releaseId == releaseId || (masterId != nil && plate.masterId == masterId))
+        }
+    }
+
+    /// Retter platen til utgaven fra strekkoden.
+    /// `fjernGammelPaDiscogs` er for plater der den gamle utgaven kan ligge på Discogs
+    /// (du ba selv om å bytte). Gjettede utgaver ble aldri lagt på Discogs, så der trengs det ikke.
+    func byttUtgave(_ id: UUID, til treff: DiscogsTreff, strekkode: String, discogs klient: DiscogsKlient?,
+                    fjernGammelPaDiscogs: Bool) async -> (tekst: String, erVarsel: Bool) {
+        guard let i = plater.firstIndex(where: { $0.id == id }) else { return ("Fant ikke platen", true) }
+        let gammelRelease = plater[i].releaseId
+        let sammeUtgave = gammelRelease == treff.releaseId
+        plater[i].bytt(til: treff, strekkode: strekkode)
+        byggOppslag()
+        lagre()
+
+        let lokal = sammeUtgave ? "Utgaven er bekreftet" : "Rettet til riktig utgave"
+        guard let klient else { return (lokal, false) }
+        do {
+            if fjernGammelPaDiscogs {
+                if sammeUtgave { return (lokal, false) }
+                if let gammelRelease {
+                    _ = try await fjernFraDiscogs(releaseId: gammelRelease, med: klient)
+                }
+            }
+            try await leggIDiscogs(releaseId: treff.releaseId, med: klient)
+            return ("\(lokal), også på Discogs", false)
+        } catch {
+            return ("\(lokal) i appen, men ikke på Discogs: \(error.localizedDescription)", true)
+        }
+    }
+
+    private func fjernFraDiscogs(releaseId: Int, med klient: DiscogsKlient) async throws -> Bool {
+        let bruker = try await sikreBrukernavn(klient)
+        return try await klient.fjernFraSamling(bruker: bruker, releaseId: releaseId)
     }
 
     /// Legger utgaven i Discogs-samlingen også.
