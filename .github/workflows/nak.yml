@@ -1,6 +1,6 @@
 name: nak
 
-# Undersøker serien «Norske albumklassikere» på nettbutikken og Discogs. Endrer ingenting i appen.
+# Undersøker serien «Norske albumklassikere» via nettbutikken og MusicBrainz. Endrer ingenting i appen.
 on:
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Undersøk serien
         env:
-          DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
+          PYTHONUNBUFFERED: "1"
         run: python3 tools/undersok_nak.py
       - name: Ta vare på resultatet
         if: always()
