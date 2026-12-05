@@ -226,14 +226,20 @@ class Discogs:
         }, tidsavbrudd=30)
         return svar.get("results", [])
 
-    def bekreft(self, artist: str, album: str, format_: str | None = None) -> str | None:
-        """Returnerer «Artist - Album» fra Discogs, eller None."""
-        nokkel = (normaliser(artist), normaliser(album), format_ or "")
+    def bekreft(self, artist: str, album: str, format_: str | None = None, katalognummer: str = "") -> str | None:
+        """Returnerer «Artist - Album» fra Discogs, eller None.
+
+        Katalognummeret prøves først, fordi det skiller utgaver (som Thriller og Thriller 25).
+        """
+        nokkel = (normaliser(artist), normaliser(album), format_ or "", katalognummer)
         if nokkel in self.buffer:
             return self.buffer[nokkel]
 
         filter_ = {"format": format_} if format_ else {}
         forsok = []
+        if katalognummer:
+            forsok.append({"type": "release", "catno": katalognummer, "per_page": 10,
+                           **({"artist": artist} if artist else {})})
         if artist and album:
             grunnlag = {"type": "release", "artist": artist, "release_title": album, "per_page": 10}
             if filter_:
@@ -322,10 +328,12 @@ def main() -> int:
             for p in plater:
                 artist, album = str(p.get("artist", "")).strip(), str(p.get("album", "")).strip()
                 lest_format = str(p.get("format", "")).strip()
-                linje = f"  {artist or '?'} – {album or '?'}  [{lest_format or '?'}, {p.get('sikkerhet', '')}]"
+                katalognummer = str(p.get("katalognummer", "")).strip()
+                linje = (f"  {artist or '?'} – {album or '?'}  [{lest_format or '?'}, {p.get('sikkerhet', '')}"
+                         + (f", {katalognummer}" if katalognummer else "") + "]")
                 if discogs:
                     format_ = DISCOGS_FORMAT.get(lest_format.casefold()) or DISCOGS_FORMAT.get(args.format)
-                    treff = discogs.bekreft(artist, album, format_)
+                    treff = discogs.bekreft(artist, album, format_, katalognummer)
                     p["discogs"] = treff
                     if treff:
                         bekreftet += 1

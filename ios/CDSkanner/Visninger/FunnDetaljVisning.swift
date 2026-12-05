@@ -104,6 +104,9 @@ struct FunnDetaljVisning: View {
                     if let format = funn.lestFormat {
                         LabeledContent("Format", value: format)
                     }
+                    if let katalognummer = funn.lestKatalognummer {
+                        LabeledContent("Katalognummer", value: katalognummer)
+                    }
                     LabeledContent("Sikkerhet", value: funn.sikkerhet)
                     if funn.antallGangerSett > 1 {
                         LabeledContent("Sett", value: "\(funn.antallGangerSett) ganger")

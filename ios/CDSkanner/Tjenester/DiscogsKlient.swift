@@ -35,11 +35,18 @@ actor DiscogsKlient {
 
     /// Finner beste utgivelse for en artist/album-kombinasjon.
     /// `format` er Discogs sitt formatnavn («CD», «Vinyl», «Cassette»). Utgaver i det formatet foretrekkes.
-    func finnUtgivelse(artist: String, album: String, format: String?) async throws -> DiscogsTreff? {
+    /// Med `katalognummer` (lest på ryggen) prøves det først, fordi det skiller utgaver av samme album.
+    func finnUtgivelse(artist: String, album: String, format: String?, katalognummer: String? = nil) async throws -> DiscogsTreff? {
         let type = URLQueryItem(name: "type", value: "release")
         let perSide = URLQueryItem(name: "per_page", value: "10")
         let formatfilter = format.map { [URLQueryItem(name: "format", value: $0)] } ?? []
         var forsok: [[URLQueryItem]] = []
+
+        if let katalognummer, !katalognummer.isEmpty {
+            var sporring = [type, perSide, URLQueryItem(name: "catno", value: katalognummer)]
+            if !artist.isEmpty { sporring.append(URLQueryItem(name: "artist", value: artist)) }
+            forsok.append(sporring)
+        }
 
         if !artist.isEmpty && !album.isEmpty {
             let grunnlag = [type, perSide,
@@ -67,6 +74,23 @@ actor DiscogsKlient {
             }
         }
         return nil
+    }
+
+    /// Finner utgaven bare ut fra katalognummer og artist, når albumtittelen ikke kunne leses.
+    func finnKatalognummer(_ katalognummer: String, artist: String, format: String?) async throws -> DiscogsTreff? {
+        var sporring = [URLQueryItem(name: "type", value: "release"),
+                        URLQueryItem(name: "per_page", value: "10"),
+                        URLQueryItem(name: "catno", value: katalognummer)]
+        if !artist.isEmpty { sporring.append(URLQueryItem(name: "artist", value: artist)) }
+        let data = try await hent("/database/search", sporring)
+        let kandidater = ((try? JSONDecoder().decode(Sokesvar.self, from: data))?.results ?? [])
+            .compactMap(DiscogsTreff.init(sokeresultat:))
+            .filter { artist.isEmpty || Tekst.likhet($0.artist, artist) >= 0.8 }
+        // Foretrekk riktig format når flere utgaver deler nummeret.
+        if let format, let riktig = kandidater.first(where: { $0.format.contains(format) }) {
+            return riktig
+        }
+        return kandidater.first
     }
 
     /// Slår opp en strekkode (EAN/UPC). Gir nøyaktig utgave, ikke bare riktig album.

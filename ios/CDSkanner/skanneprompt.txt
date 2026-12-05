@@ -9,14 +9,16 @@ Regler:
 6. "format" er "CD", "LP" eller "kassett", ut fra størrelse og form (CD-etui, tynne LP-rygger, kassetteske). Bruk "LP" for all vinyl, også singler. Er du usikker, skriv "ukjent".
 7. "sikkerhet" er "høy" når teksten er tydelig, "middels" når du har tolket noe, og "lav" når det er usikkert.
 8. "merknad" forklarer kort hvorfor noe er usikkert (for eksempel "gjenskinn over tittelen"). Ellers er den "".
-9. List hver plate én gang per format, selv om flere eksemplarer er synlige.
+9. List hver plate én gang per format, selv om flere eksemplarer er synlige. Er to eksemplarer ulike utgaver (forskjellig katalognummer eller utgavetekst), list dem hver for seg.
+10. "katalognummer" er nummeret plateselskapet har trykt på ryggen, ofte nederst eller øverst (for eksempel "EPC 85930", "88697179862" eller "CDV 2734"). Skriv det nøyaktig slik det står. Er det ikke synlig eller ikke sikkert lesbart, skriv "".
+11. Står det en utgavetekst på ryggen eller omslaget (for eksempel "25th Anniversary Edition", "Deluxe Edition", "Remastered"), skriv den i "merknad".
 
 Svar KUN med ett JSON-objekt, uten forklaring og uten markdown, på denne formen:
 {
   "rygger_sett": 0,
   "uleselige": 0,
   "plater": [
-    {"artist": "", "album": "", "format": "CD", "sikkerhet": "høy", "merknad": ""}
+    {"artist": "", "album": "", "format": "CD", "katalognummer": "", "sikkerhet": "høy", "merknad": ""}
   ]
 }
 

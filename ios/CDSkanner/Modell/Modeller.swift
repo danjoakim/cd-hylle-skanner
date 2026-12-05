@@ -72,17 +72,20 @@ struct ModellPlate: Decodable {
     var artist: String
     var album: String
     var format: String
+    /// Katalognummeret på ryggen, for eksempel «EPC 85930». Skiller utgaver av samme album.
+    var katalognummer: String
     var sikkerhet: String
     var merknad: String
 
     enum CodingKeys: String, CodingKey {
-        case artist, album, format, sikkerhet, merknad
+        case artist, album, format, katalognummer, sikkerhet, merknad
     }
 
-    init(artist: String, album: String, format: String = "", sikkerhet: String, merknad: String) {
+    init(artist: String, album: String, format: String = "", katalognummer: String = "", sikkerhet: String, merknad: String) {
         self.artist = artist
         self.album = album
         self.format = format
+        self.katalognummer = katalognummer
         self.sikkerhet = sikkerhet
         self.merknad = merknad
     }
@@ -93,6 +96,7 @@ struct ModellPlate: Decodable {
         album = ((try? c.decode(String.self, forKey: .album)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let lestFormat = ((try? c.decode(String.self, forKey: .format)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         format = lestFormat.lowercased() == "ukjent" ? "" : lestFormat
+        katalognummer = ((try? c.decode(String.self, forKey: .katalognummer)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         sikkerhet = (try? c.decode(String.self, forKey: .sikkerhet)) ?? "middels"
         merknad = (try? c.decode(String.self, forKey: .merknad)) ?? ""
     }
@@ -182,6 +186,8 @@ struct Funn: Identifiable, Codable, Hashable {
     var strekkode: String?
     /// Hvor mange Discogs-utgaver som deler strekkoden (som regel 1).
     var utgaverMedKoden: Int?
+    /// Katalognummeret modellen leste på ryggen, hvis noe.
+    var lestKatalognummer: String?
     /// Bare bandnavnet sto på ryggen, og vi fant et selvtitulert album.
     var antattSelvtitulert: Bool?
 

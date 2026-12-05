@@ -233,8 +233,15 @@ final class Skanner {
                 ? innstillinger.formatvalg.navn
                 : plate.format
 
-            if let i = funn.firstIndex(where: { erSamme($0, artist: artist, album: album, format: format) }) {
+            let katalognummer = plate.katalognummer.isEmpty ? nil : plate.katalognummer
+
+            if let i = funn.firstIndex(where: { erSamme($0, artist: artist, album: album, format: format, katalognummer: katalognummer) }) {
                 funn[i].antallGangerSett += 1
+                // Et nytt bilde kan ha lest katalognummeret, som gir riktig utgave.
+                if funn[i].lestKatalognummer == nil, let katalognummer, funn[i].treff == nil {
+                    funn[i].lestKatalognummer = katalognummer
+                    funn[i].status = .venter
+                }
                 // Et nytt bilde kan ha lest albumtittelen som manglet.
                 if funn[i].lestAlbum.isEmpty, !album.isEmpty, funn[i].treff == nil {
                     funn[i].lestAlbum = album
@@ -246,12 +253,17 @@ final class Skanner {
                 }
             } else {
                 funn.append(Funn(lestArtist: artist, lestAlbum: album, sikkerhet: plate.sikkerhet,
-                                 merknad: plate.merknad, lestFormat: format.isEmpty ? nil : format))
+                                 merknad: plate.merknad, lestFormat: format.isEmpty ? nil : format,
+                                 lestKatalognummer: katalognummer))
             }
         }
     }
 
-    private func erSamme(_ f: Funn, artist: String, album: String, format: String) -> Bool {
+    private func erSamme(_ f: Funn, artist: String, album: String, format: String, katalognummer: String? = nil) -> Bool {
+        // Ulike katalognumre betyr ulike utgaver, for eksempel Thriller og Thriller 25.
+        if let a = katalognummer, let b = f.lestKatalognummer, Skanner.katalognokkel(a) != Skanner.katalognokkel(b) {
+            return false
+        }
         // Samme album på CD og LP er to ulike funn.
         if let a = Formatvalg.discogsFormat(forLest: format),
            let b = f.lestFormat.flatMap(Formatvalg.discogsFormat(forLest:)),
@@ -275,11 +287,18 @@ final class Skanner {
     }
 
     /// Samme Discogs-utgivelse (eller master) funnet via to ulike lesninger: slå dem sammen.
+    /// Katalognumre skrives ulikt («EPC 85930», «EPC-85930»). Sammenlign uten mellomrom og tegn.
+    static func katalognokkel(_ nummer: String) -> String {
+        nummer.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+
     private func slaSammenDuplikat(_ id: UUID) {
         guard let i = funn.firstIndex(where: { $0.id == id }), let treff = funn[i].treff else { return }
         let duplikat = funn.firstIndex { annen in
             guard annen.id != id, let annetTreff = annen.treff else { return false }
             if annetTreff.releaseId == treff.releaseId { return true }
+            // Samme album, men begge har eget katalognummer: to ulike utgaver, behold begge.
+            if annen.lestKatalognummer != nil && funn[i].lestKatalognummer != nil { return false }
             if let a = annetTreff.masterId, let b = treff.masterId { return a == b }
             return false
         }
@@ -326,15 +345,24 @@ final class Skanner {
                     // Står bare bandnavnet på ryggen, er albumet ofte selvtitulert
                     // (Rage Against the Machine, Madrugada, Jimmy Eat World …).
                     let artist = navn ?? f.lestArtist
-                    let selvtitulert = artist.isEmpty ? nil : try await klient.finnUtgivelse(
-                        artist: artist, album: artist,
-                        format: f.lestFormat.flatMap(Formatvalg.discogsFormat(forLest:)) ?? innstillinger.formatvalg.discogsFormat)
-                    if let treff = selvtitulert, Tekst.likhet(treff.album, artist) >= 0.85 {
+                    let format = f.lestFormat.flatMap(Formatvalg.discogsFormat(forLest:)) ?? innstillinger.formatvalg.discogsFormat
+                    // Katalognummeret på ryggen gir utgaven selv uten tittel.
+                    var fraKatalog: DiscogsTreff?
+                    if let katalognummer = f.lestKatalognummer {
+                        fraKatalog = try await klient.finnKatalognummer(katalognummer, artist: artist, format: format)
+                    }
+                    var selvtitulert: DiscogsTreff?
+                    if fraKatalog == nil, !artist.isEmpty,
+                       let treff = try await klient.finnUtgivelse(artist: artist, album: artist, format: format),
+                       Tekst.likhet(treff.album, artist) >= 0.85 {
+                        selvtitulert = treff
+                    }
+                    if let treff = fraKatalog ?? selvtitulert {
                         oppdaterFunn(id) {
                             $0.korrigertArtist = navn
                             $0.treff = treff
                             $0.status = .funnet
-                            $0.antattSelvtitulert = true
+                            $0.antattSelvtitulert = selvtitulert != nil ? true : nil
                         }
                         slaSammenDuplikat(id)
                         if funn.contains(where: { $0.id == id }) {
@@ -350,7 +378,8 @@ final class Skanner {
                 } else if let treff = try await klient.finnUtgivelse(
                     artist: f.lestArtist,
                     album: f.lestAlbum,
-                    format: f.lestFormat.flatMap(Formatvalg.discogsFormat(forLest:)) ?? innstillinger.formatvalg.discogsFormat
+                    format: f.lestFormat.flatMap(Formatvalg.discogsFormat(forLest:)) ?? innstillinger.formatvalg.discogsFormat,
+                    katalognummer: f.lestKatalognummer
                 ) {
                     oppdaterFunn(id) {
                         $0.treff = treff
