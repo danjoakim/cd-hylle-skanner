@@ -161,7 +161,17 @@ struct StrekkodeVisning: View {
             if let finnes = samling.plater.first(where: { $0.releaseId == plate.releaseId }) {
                 return (.iSamlingen(finnes.id), ("Du har denne fra før", true))
             }
+            // Duplikatvarsel: albumet finnes fra før i en annen utgave. Legges inn (du kan eie
+            // flere utgaver), men med varsel så du ser det hvis det var en feil.
+            let annenUtgave = samling.plater.first { annen in
+                (treff.masterId != nil && annen.masterId == treff.masterId) || annen.tekstnokkel == plate.tekstnokkel
+            }
             let beskjed = await samling.leggInn(plate, discogs: skanner.speilklient())
+            if let annenUtgave, !beskjed.erVarsel {
+                let utgave = [annenUtgave.format, annenUtgave.aar].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
+                return (.iSamlingen(plate.id),
+                        ("Lagt inn, men du har albumet fra før i en annen utgave\(utgave.isEmpty ? "" : " (\(utgave))")", true))
+            }
             return (.iSamlingen(plate.id), beskjed)
         }
     }

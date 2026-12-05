@@ -35,7 +35,7 @@ Platene du eier. Virker uten Discogs-konto.
 | Funksjon | Hva den gjør | Kode |
 |---|---|---|
 | Egen samling | Lagres på telefonen og kommer med i iCloud-sikkerhetskopien. | `Samling.swift` (`min-samling.json`) |
-| Bipp inn platene | Strekkodeskanner i samlingsmodus: platene går rett i samlingen, ikke i jakten. | `StrekkodeVisning(samlingsmodus:)` |
+| Bipp inn platene | Strekkodeskanner i samlingsmodus: platene går rett i samlingen, ikke i jakten. Duplikatvarsel: samme utgave legges ikke inn igjen («Du har denne fra før»), og en annen utgave av et album du har, legges inn med varsel og vibrasjon. | `StrekkodeVisning(samlingsmodus:)` |
 | Skriv inn selv | Artist, album, format og år for hånd. Kan også redigeres senere. | `NyPlateVisning` |
 | Hent fra Discogs | Henter Discogs-samlingen og legger inn platene som mangler. Fjerner aldri noe. | `Samling.hentFraDiscogs` |
 | Legg på Discogs også | Valg i innstillingene: nye plater legges også i Discogs-samlingen. | `Innstillinger.speilTilDiscogs` |
@@ -156,3 +156,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-05 | Gjettede utgaver holdes unna Discogs. Strekkoden retter utgaven, og feil utgave kan byttes ut også på Discogs. |
 | 2026-12-05 | «Dette er riktig utgave»: bekreft utgaven selv for plater uten strekkode. |
 | 2026-12-05 | Album foretrekkes framfor singler og promoer med samme tittel, og hele tittelen (også tall som «81/92») leses. |
+| 2026-12-05 | Bipp retter også gjettet plate med nesten samme tittel (singel mot album). Duplikatvarsel når du bipper inn en annen utgave av et album du har. |
