@@ -55,6 +55,11 @@ struct FunnDetaljVisning: View {
                             LabeledContent("Til salgs nå", value: "\(antall)")
                         }
                     }
+                    if funn.strekkode == nil && funn.lestKatalognummer == nil {
+                        Text("Utgaven er valgt ut fra tittelen, så land, år og pris kan gjelde en annen utgave enn din. Strekkoden på baksiden gir riktig utgave.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     if funn.antattSelvtitulert == true {
                         Text("Bare bandnavnet sto på ryggen, så appen antar at det er albumet med samme navn som bandet. Sjekk omslaget.")
                             .font(.footnote)

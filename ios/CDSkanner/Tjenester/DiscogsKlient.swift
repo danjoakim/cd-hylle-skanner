@@ -65,9 +65,10 @@ actor DiscogsKlient {
             let resultater = (try? JSONDecoder().decode(Sokesvar.self, from: data))?.results ?? []
             let kandidater = resultater.compactMap(DiscogsTreff.init(sokeresultat:))
 
+            // Ved like gode treff vinner utgaver som er vanlige i norske butikker.
             let rangert = kandidater
                 .map { ($0, poeng(for: $0, artist: artist, album: album, format: format)) }
-                .max { $0.1 < $1.1 }
+                .max { $0.1 + DiscogsKlient.landbonus($0.0.land) < $1.1 + DiscogsKlient.landbonus($1.0.land) }
 
             if let rangert, rangert.1 >= 0.6 {
                 return rangert.0
@@ -149,6 +150,17 @@ actor DiscogsKlient {
     }
 
     // MARK: Hjelpere
+
+    /// Liten fordel for utgaver som typisk står i norske bruktbutikker. Brukes bare til å
+    /// velge mellom like gode treff, aldri til å gjøre et svakt treff godt nok.
+    static func landbonus(_ land: String?) -> Double {
+        switch land ?? "" {
+        case "Norway": return 0.04
+        case "Scandinavia", "Europe", "Sweden", "Denmark", "Finland": return 0.03
+        case "UK", "UK & Europe", "Germany", "Netherlands", "EU", "Austria": return 0.02
+        default: return 0
+        }
+    }
 
     private func poeng(for treff: DiscogsTreff, artist: String, album: String, format: String?) -> Double {
         var verdi: Double
