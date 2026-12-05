@@ -43,12 +43,16 @@ final class Albumlister {
     private var etterTekst: [String: [Treff]] = [:]
 
     init() {
-        guard let url = Bundle.main.url(forResource: "lister", withExtension: "json"),
-              let data = try? Data(contentsOf: url)
-        else { return }
+        // lister.json (fra MusicBrainz) og liste-*.json (for eksempel Norske albumklassikere).
         struct Fil: Decodable { let lister: [Liste] }
-        guard let fil = try? JSONDecoder().decode(Fil.self, from: data) else { return }
-        lister = fil.lister
+        let filer = (Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? [])
+            .filter { $0.lastPathComponent == "lister.json" || $0.lastPathComponent.hasPrefix("liste-") }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        for url in filer {
+            guard let data = try? Data(contentsOf: url),
+                  let fil = try? JSONDecoder().decode(Fil.self, from: data) else { continue }
+            lister += fil.lister
+        }
         for liste in lister {
             for (i, album) in liste.album.enumerated() {
                 let treff = Treff(listeId: liste.id, kort: liste.kort, navn: liste.navn, nr: album.nr, indeks: i)

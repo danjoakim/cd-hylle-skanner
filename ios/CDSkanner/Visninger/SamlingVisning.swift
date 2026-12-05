@@ -28,8 +28,8 @@ struct SamlingVisning: View {
             case .lp: if plate.format != "LP" { return false }
             case .kassett: if plate.format != "Kassett" { return false }
             case .utenTerning: if vurderinger.terning(for: plate) != nil { return false }
-            case .rs500, .tusen:
-                let id = filter == .rs500 ? "rs500" : "1001"
+            case .rs500, .tusen, .norske:
+                let id = filter == .rs500 ? "rs500" : filter == .tusen ? "1001" : "norske-klassikere"
                 if !albumlister.treff(for: plate).contains(where: { $0.listeId == id }) { return false }
             }
             guard !sokeord.isEmpty else { return true }
@@ -237,7 +237,7 @@ struct SamlingVisning: View {
 }
 
 enum Samlingsfilter: String, CaseIterable, Identifiable {
-    case alle, cd, lp, kassett, utenTerning, rs500, tusen
+    case alle, cd, lp, kassett, utenTerning, rs500, tusen, norske
     var id: String { rawValue }
     var navn: String {
         switch self {
@@ -248,6 +248,7 @@ enum Samlingsfilter: String, CaseIterable, Identifiable {
         case .utenTerning: return "Uten terning"
         case .rs500: return "RS 500"
         case .tusen: return "1001"
+        case .norske: return "Norske klassikere"
         }
     }
 }

@@ -72,6 +72,7 @@ Platene du eier. Virker uten Discogs-konto.
 | Merker | På funn i jakten, plater i samlingen og detaljsider. Matcher på Discogs-master, ellers artist og tittel. | `Listemerker` i `ListeVisning.swift` |
 | Oversikt | «Du har x av 500», med Har, Mangler og Alle. | `ListeOversiktVisning` |
 | Fremdriftskort | Øverst i Min samling: listenavn, «x / 500» og en fremdriftslinje. Trykk åpner oversikten. | `Listefremdrift` i `SamlingVisning.swift` |
+| Norske albumklassikere | Albumene fra serien Norske albumklassikere. Serien er bare kilden: listen gjelder albumet, så original-LP, gammel CD og nyutgivelsen teller likt. Samlealbum er holdt utenfor. Filter «Norske klassikere». | `liste-norske-klassikere.json`, `tools/undersok_nak.py`, `tools/lag_nak_liste.py`, workflowene «nak» og «nak-liste» |
 | Henting | Workflowen «lister» henter listene fra MusicBrainz (ca. 40 minutter), lagrer `lister.json` og sender appen til TestFlight. | `tools/hent_lister.py`, `.github/workflows/lister.yml` |
 
 ## 6. Ønskeliste (fanen «Ønskeliste»)
@@ -163,3 +164,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-05 | Album foretrekkes framfor singler og promoer med samme tittel, og hele tittelen (også tall som «81/92») leses. |
 | 2026-12-05 | Bipp retter også gjettet plate med nesten samme tittel (singel mot album). Duplikatvarsel når du bipper inn en annen utgave av et album du har. |
 | 2026-12-05 | Raskere liste: prisene hentes etter at alle funn er slått opp. |
+| 2026-12-05 | Norske albumklassikere som albumliste (uten samlealbum), med filter og fremdriftskort. |
