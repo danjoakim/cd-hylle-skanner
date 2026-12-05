@@ -63,6 +63,7 @@ struct SamlingsplateVisning: View {
                 Text("Fjernes bare i appen, ikke på Discogs. Terningkastet og anmeldelsen beholdes.")
             }
         }
+        .hentAlbuminfo(releaseId: plate.releaseId, masterId: plate.masterId)
         .navigationTitle(plate.album.isEmpty ? plate.artist : plate.album)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

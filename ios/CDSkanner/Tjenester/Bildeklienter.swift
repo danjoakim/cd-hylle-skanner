@@ -72,8 +72,9 @@ enum JSONTolker {
 }
 
 enum HTTP {
-    static func postJSON(_ url: URL, kropp: [String: Any], headere: [String: String]) async throws -> Data {
-        var foresporsel = URLRequest(url: url, timeoutInterval: 180)
+    static func postJSON(_ url: URL, kropp: [String: Any], headere: [String: String],
+                         tidsgrense: TimeInterval = 180) async throws -> Data {
+        var foresporsel = URLRequest(url: url, timeoutInterval: tidsgrense)
         foresporsel.httpMethod = "POST"
         foresporsel.setValue("application/json", forHTTPHeaderField: "Content-Type")
         for (navn, verdi) in headere {

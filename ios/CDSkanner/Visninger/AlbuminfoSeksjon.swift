@@ -11,38 +11,44 @@ struct AlbuminfoSeksjon: View {
     @State private var visSpor = false
 
     var body: some View {
-        Group {
-            if let info = lager.info(for: releaseId) {
-                if info.erTom && lager.henter.contains(releaseId) {
-                    Section("Om albumet") {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text("Henter omtale …").foregroundStyle(.secondary)
-                        }
-                    }
-                } else if info.erTom {
-                    Section("Om albumet") {
-                        Text("Fant ingen omtale av dette albumet.")
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    innhold(info)
+        let info = lager.info(for: releaseId)
+        let henter = lager.henter.contains(releaseId)
+        if let info, !info.erTom {
+            innhold(info)
+        }
+        if henter {
+            Section {
+                if lager.venterPaWiki.contains(releaseId) {
+                    ventelinje("Henter omtale fra Wikipedia …")
                 }
-            } else if lager.feilet.contains(releaseId) && !lager.henter.contains(releaseId) {
-                Section("Om albumet") {
-                    Button("Fikk ikke hentet omtalen. Prøv igjen") { Task { await hent() } }
+                if lager.venterPaDiscogs.contains(releaseId) {
+                    ventelinje("Henter sporliste fra Discogs …")
                 }
-            } else {
-                // Må alltid vise noe her: uten innhold blir .task under aldri kjørt.
-                Section("Om albumet") {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("Henter omtale …").foregroundStyle(.secondary)
-                    }
-                }
+            } header: {
+                if info?.erTom ?? true { Text("Om albumet") }
+            }
+        } else if lager.feilet.contains(releaseId) {
+            Section("Om albumet") {
+                Button("Fikk ikke hentet omtalen. Prøv igjen", action: start)
+            }
+        } else if let info, info.erTom {
+            Section("Om albumet") {
+                Text("Fant ingen omtale av dette albumet.")
+                    .foregroundStyle(.secondary)
             }
         }
-        .task(id: releaseId) { await hent() }
+    }
+
+    private func ventelinje(_ tekst: String) -> some View {
+        HStack(spacing: 10) {
+            ProgressView()
+            Text(tekst).foregroundStyle(.secondary)
+        }
+    }
+
+    private func start() {
+        lager.start(releaseId: releaseId, masterId: masterId,
+                    discogs: innstillinger.harDiscogs ? skanner.discogsKlient() : nil)
     }
 
     @ViewBuilder
@@ -102,9 +108,31 @@ struct AlbuminfoSeksjon: View {
             }
         }
     }
+}
 
-    private func hent() async {
-        await lager.hent(releaseId: releaseId, masterId: masterId,
-                         discogs: innstillinger.harDiscogs ? skanner.discogsKlient() : nil)
+/// Starter hentingen av albuminfo når detaljsiden vises. Ligger på hele listen,
+/// så den ikke avhenger av hvilken del av seksjonen som vises.
+struct HentAlbuminfo: ViewModifier {
+    let releaseId: Int?
+    let masterId: Int?
+
+    @Environment(Albuminfolager.self) private var lager
+    @Environment(Innstillinger.self) private var innstillinger
+    @Environment(Skanner.self) private var skanner
+
+    func body(content: Content) -> some View {
+        content.onAppear(perform: start).onChange(of: releaseId) { _, _ in start() }
+    }
+
+    private func start() {
+        guard let releaseId else { return }
+        lager.start(releaseId: releaseId, masterId: masterId,
+                    discogs: innstillinger.harDiscogs ? skanner.discogsKlient() : nil)
+    }
+}
+
+extension View {
+    func hentAlbuminfo(releaseId: Int?, masterId: Int?) -> some View {
+        modifier(HentAlbuminfo(releaseId: releaseId, masterId: masterId))
     }
 }

@@ -43,7 +43,8 @@ enum Anmelderklient {
             "generationConfig": ["temperature": 0.0],
         ]
 
-        let data = try await HTTP.postJSON(url, kropp: kropp, headere: ["x-goog-api-key": nokkel])
+        let data = try await HTTP.postJSON(url, kropp: kropp, headere: ["x-goog-api-key": nokkel],
+                                         tidsgrense: 60)
         let svar = try JSONDecoder().decode(Soksvar.self, from: data)
         guard let kandidat = svar.candidates?.first else { return [] }
 

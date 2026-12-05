@@ -124,6 +124,7 @@ struct FunnDetaljVisning: View {
                 }
             }
         }
+        .hentAlbuminfo(releaseId: funn.treff?.releaseId, masterId: funn.treff?.masterId)
         .navigationTitle(funn.album.isEmpty ? funn.artist : funn.album)
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -15,6 +15,8 @@ struct Albuminfo: Codable, Hashable {
     var spor: [Spor] = []
     var merknader: String?
     var hentet = Date()
+    /// Discogs-delen kom ikke med (kø eller tidsavbrudd), så den prøves igjen neste gang.
+    var discogsMangler: Bool?
 
     var erTom: Bool { omtale == nil && sjangre.isEmpty && stiler.isEmpty && spor.isEmpty && merknader == nil }
 }
@@ -44,24 +46,46 @@ final class Albuminfolager {
 
     func info(for releaseId: Int) -> Albuminfo? { alle[releaseId] }
 
+    /// Discogs-delen og Wikipedia-delen som fortsatt hentes.
+    private(set) var venterPaWiki: Set<Int> = []
+    private(set) var venterPaDiscogs: Set<Int> = []
+
+    /// Starter hentingen. Den kjører uavhengig av visningen, så den ikke avbrytes
+    /// når visningen bytter fra «Henter …» til innhold, eller når du blar bort.
     /// `discogs` er nil når det ikke er token. Da hentes bare Wikipedia-omtalen.
-    /// Wikipedia og Discogs hentes samtidig, og hver del vises så snart den kommer.
-    /// Discogs-oppslaget kan stå i kø bak andre oppslag, så omtalen skal ikke vente på det.
-    func hent(releaseId: Int, masterId: Int?, discogs: DiscogsKlient?) async {
-        if let lagret = alle[releaseId], Date().timeIntervalSince(lagret.hentet) < levetid { return }
+    func start(releaseId: Int, masterId: Int?, discogs: DiscogsKlient?) {
+        if let lagret = alle[releaseId], Date().timeIntervalSince(lagret.hentet) < levetid,
+           lagret.discogsMangler != true || discogs == nil {
+            return
+        }
         guard !henter.contains(releaseId) else { return }
         henter.insert(releaseId)
         feilet.remove(releaseId)
-        defer { henter.remove(releaseId) }
+        Task { await hent(releaseId: releaseId, masterId: masterId, discogs: discogs) }
+    }
+
+    /// Wikipedia og Discogs hentes samtidig, og hver del vises så snart den kommer.
+    /// Etter 25 sekunder gir vi opp det som gjenstår og viser det vi har.
+    private func hent(releaseId: Int, masterId: Int?, discogs: DiscogsKlient?) async {
+        defer {
+            henter.remove(releaseId)
+            venterPaWiki.remove(releaseId)
+            venterPaDiscogs.remove(releaseId)
+        }
 
         enum Del {
             case omtale(Wikiklient.Omtale?, lyktes: Bool)
             case discogs(Utgavedetaljer?)
+            case tidsavbrudd
         }
 
-        var info = Albuminfo()
-        var noeLyktes = false
-        alle[releaseId] = info
+        var info = alle[releaseId] ?? Albuminfo()
+        info.hentet = Date()
+        var wikiOk = false
+        var discogsOk = false
+        var gjenstar = discogs == nil ? 1 : 2
+        venterPaWiki.insert(releaseId)
+        if discogs != nil { venterPaDiscogs.insert(releaseId) }
 
         await withTaskGroup(of: Del.self) { gruppe in
             gruppe.addTask {
@@ -74,30 +98,50 @@ final class Albuminfolager {
             if let discogs {
                 gruppe.addTask { .discogs(try? await discogs.utgave(releaseId)) }
             }
-            for await del in gruppe {
+            gruppe.addTask {
+                try? await Task.sleep(nanoseconds: 25_000_000_000)
+                return .tidsavbrudd
+            }
+
+            lopp: for await del in gruppe {
                 switch del {
                 case .omtale(let omtale, let lyktes):
-                    info.omtale = omtale
-                    noeLyktes = noeLyktes || lyktes
+                    venterPaWiki.remove(releaseId)
+                    wikiOk = lyktes
+                    if lyktes { info.omtale = omtale }
+                    gjenstar -= 1
                 case .discogs(let detaljer):
-                    guard let detaljer else { continue }
-                    noeLyktes = true
-                    info.sjangre = detaljer.genres ?? []
-                    info.stiler = detaljer.styles ?? []
-                    info.spor = (detaljer.tracklist ?? [])
-                        .filter { ($0.type_ ?? "track") == "track" }
-                        .map { Albuminfo.Spor(posisjon: $0.position ?? "", tittel: $0.title ?? "", varighet: $0.duration ?? "") }
-                    info.merknader = Albuminfolager.rensMerknader(detaljer.notes)
+                    venterPaDiscogs.remove(releaseId)
+                    gjenstar -= 1
+                    if let detaljer {
+                        discogsOk = true
+                        info.sjangre = detaljer.genres ?? []
+                        info.stiler = detaljer.styles ?? []
+                        info.spor = (detaljer.tracklist ?? [])
+                            .filter { ($0.type_ ?? "track") == "track" }
+                            .map { Albuminfo.Spor(posisjon: $0.position ?? "", tittel: $0.title ?? "", varighet: $0.duration ?? "") }
+                        info.merknader = Albuminfolager.rensMerknader(detaljer.notes)
+                    }
+                case .tidsavbrudd:
+                    gruppe.cancelAll()
+                    break lopp
                 }
-                alle[releaseId] = info
+                if wikiOk || discogsOk {
+                    alle[releaseId] = info
+                }
+                if gjenstar == 0 {
+                    gruppe.cancelAll()
+                    break lopp
+                }
             }
         }
 
-        if noeLyktes {
+        if wikiOk || discogsOk {
+            info.discogsMangler = discogs != nil && !discogsOk
+            alle[releaseId] = info
             lagre()
-        } else {
-            // Trolig ingen dekning. Prøv igjen neste gang platen åpnes.
-            alle[releaseId] = nil
+        } else if alle[releaseId] == nil {
+            // Trolig ingen dekning. Kan prøves igjen med knappen.
             feilet.insert(releaseId)
         }
     }

@@ -48,7 +48,7 @@ struct KritikerSeksjon<Plate: Vurderbar>: View {
             if kritikere.soker(plate) {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("Søker etter norske anmeldelser …").foregroundStyle(.secondary)
+                    Text("Søker etter norske anmeldelser … Kan ta opptil et minutt.").foregroundStyle(.secondary)
                 }
             } else {
                 Button {
