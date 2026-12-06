@@ -8,6 +8,7 @@ struct StrekkodeVisning: View {
     /// Platen i samlingen som skal byttes til utgaven du bipper (feil utgave).
     var erstatter: UUID? = nil
     @State private var velgUtgaveFor: UUID?
+    @State private var releaseForValg: Int?
 
     @Environment(Skanner.self) private var skanner
     @Environment(Innstillinger.self) private var innstillinger
@@ -73,8 +74,16 @@ struct StrekkodeVisning: View {
             .padding()
         }
         .animation(.snappy, value: sisteStatus)
-        .sheet(item: Binding(get: { velgUtgaveFor.map(Plateid.init) }, set: { velgUtgaveFor = $0?.id })) { valgt in
-            UtgavevelgerVisning(plateId: valgt.id)
+        // Resultatkortet viser et funn i jakten, ikke en plate i samlingen.
+        .sheet(item: Binding(get: { velgUtgaveFor.map(Plateid.init) }, set: { velgUtgaveFor = $0?.id }),
+               onDismiss: {
+                   // Byttet utgave: beskjeden om samlingen gjaldt den gamle.
+                   if case .some(.funnet(let id)) = sisteStatus,
+                      skanner.funn.first(where: { $0.id == id })?.treff?.releaseId != releaseForValg {
+                       samlingsbeskjed = nil
+                   }
+               }) { valgt in
+            UtgavevelgerVisning(funnId: valgt.id)
         }
     }
 
@@ -234,7 +243,10 @@ struct StrekkodeVisning: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(samlingsbeskjed.erVarsel ? Color.aksent : Color(red: 0.184, green: 0.42, blue: 0.31))
                     }
-                    Button("Feil plate? Velg utgaven du har") { velgUtgaveFor = id }
+                    Button("Feil plate? Velg utgaven du har") {
+                        releaseForValg = skanner.funn.first(where: { $0.id == id })?.treff?.releaseId
+                        velgUtgaveFor = id
+                    }
                         .font(.subheadline.weight(.semibold))
                 }
             case .iSamlingen(let id):

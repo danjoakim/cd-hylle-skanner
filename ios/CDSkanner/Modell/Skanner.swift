@@ -415,6 +415,27 @@ final class Skanner {
         lagre()
     }
 
+    /// Du har valgt riktig utgave selv i utgavevelgeren. Strekkoden beholdes (det er den du bippet),
+    /// og prisen hentes på nytt for den nye utgaven.
+    func byttUtgave(_ id: UUID, til treff: DiscogsTreff) {
+        guard let i = funn.firstIndex(where: { $0.id == id }) else { return }
+        var nyttTreff = treff
+        // Utgavelister mangler ofte artistnavn; behold det vi har.
+        if nyttTreff.artist.isEmpty { nyttTreff.artist = funn[i].artist }
+        funn[i].treff = nyttTreff
+        funn[i].status = .funnet
+        funn[i].pris = nil
+        funn[i].lestFormat = treff.format.first ?? funn[i].lestFormat
+        lagre()
+        guard innstillinger.harDiscogs else { return }
+        let klient = discogsKlient()
+        Task {
+            let pris = try? await klient.pris(releaseId: treff.releaseId)
+            oppdaterFunn(id) { $0.pris = pris }
+            lagre()
+        }
+    }
+
     func nyOkt() {
         funn = []
         bilder = []

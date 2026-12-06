@@ -3,8 +3,17 @@ import SwiftUI
 /// Velg utgaven du faktisk har, når appen har valgt feil (feil land, piratplate med samme
 /// strekkode, singel i stedet for album …). Viser utgavene med samme strekkode og alle
 /// utgavene av albumet, og bytter platen i samlingen (og på Discogs hvis det er slått på).
+/// Kan også åpnes for et funn i jakten (resultatkortet etter bipp), som da byttes i listen.
 struct UtgavevelgerVisning: View {
-    let plateId: UUID
+    enum Kilde: Hashable {
+        case samling(UUID)
+        case funn(UUID)
+    }
+
+    let kilde: Kilde
+
+    init(plateId: UUID) { kilde = .samling(plateId) }
+    init(funnId: UUID) { kilde = .funn(funnId) }
 
     @Environment(Samling.self) private var samling
     @Environment(Skanner.self) private var skanner
@@ -27,7 +36,21 @@ struct UtgavevelgerVisning: View {
     @State private var soker = false
     @State private var bytter = false
 
-    private var plate: Samlingsplate? { samling.plater.first { $0.id == plateId } }
+    /// Platen det gjelder. For et funn lages en midlertidig samlingsplate, så resten av
+    /// visningen (strekkode, master, format) virker likt.
+    private var plate: Samlingsplate? {
+        switch kilde {
+        case .samling(let id):
+            return samling.plater.first { $0.id == id }
+        case .funn(let id):
+            return skanner.funn.first { $0.id == id }.map(Samlingsplate.init(funn:))
+        }
+    }
+
+    private var erFunn: Bool {
+        if case .funn = kilde { return true }
+        return false
+    }
 
     var body: some View {
         NavigationStack {
@@ -36,7 +59,7 @@ struct UtgavevelgerVisning: View {
                     Section {
                         PlateRad(plate: plate)
                     } header: {
-                        Text("Nå i samlingen")
+                        Text(erFunn ? "Skannet" : "Nå i samlingen")
                     }
                 }
 
@@ -114,7 +137,9 @@ struct UtgavevelgerVisning: View {
                                 titleVisibility: .visible, presenting: valgt) { utgave in
                 Button("Bytt til denne utgaven") { bytt(til: utgave) }
             } message: { _ in
-                if skanner.speilklient() != nil {
+                if erFunn {
+                    Text("Platen byttes i listen. Hvis den ble lagt rett i samlingen, byttes den der også.")
+                } else if skanner.speilklient() != nil {
                     Text("Den gamle utgaven fjernes fra Discogs-samlingen din, og denne legges inn. Terningkast og anmeldelse beholdes.")
                 } else {
                     Text("Terningkast og anmeldelse beholdes.")
@@ -294,8 +319,20 @@ struct UtgavevelgerVisning: View {
     private func bytt(til utgave: Utgave) {
         bytter = true
         Task {
-            _ = await samling.byttUtgave(plateId, til: utgave.treff, strekkode: nil,
-                                         discogs: skanner.speilklient(), fjernGammelPaDiscogs: true)
+            switch kilde {
+            case .samling(let id):
+                _ = await samling.byttUtgave(id, til: utgave.treff, strekkode: nil,
+                                             discogs: skanner.speilklient(), fjernGammelPaDiscogs: true)
+            case .funn(let id):
+                let gammel = skanner.funn.first { $0.id == id }
+                skanner.byttUtgave(id, til: utgave.treff)
+                // Ble platen lagt rett i samlingen fra denne strekkoden, rettes den der også.
+                if let kode = gammel?.strekkode, let gammelRelease = gammel?.treff?.releaseId,
+                   let iSamlingen = samling.plater.first(where: { $0.releaseId == gammelRelease && $0.strekkode == kode }) {
+                    _ = await samling.byttUtgave(iSamlingen.id, til: utgave.treff, strekkode: nil,
+                                                 discogs: skanner.speilklient(), fjernGammelPaDiscogs: true)
+                }
+            }
             bytter = false
             lukk()
         }
