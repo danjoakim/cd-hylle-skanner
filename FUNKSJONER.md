@@ -172,3 +172,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-06 | Utgavevelgeren viser treff etter hvert og henter 50 utgaver om gangen i riktig format. |
 | 2026-12-06 | Utgavevelgeren: fritt søk på Discogs, og riktig album selv når en piratsamler ligger i samlingen. |
 | 2026-12-06 | Utgavevelgeren virker fra resultatkortet etter bipp også når platen ikke er i samlingen (viste «Fant ingen flere utgaver»). |
+| 2026-12-06 | «Feil plate? Velg utgaven du har» også når du bipper inn i Samling. |

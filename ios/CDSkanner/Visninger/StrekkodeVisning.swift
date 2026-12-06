@@ -8,6 +8,8 @@ struct StrekkodeVisning: View {
     /// Platen i samlingen som skal byttes til utgaven du bipper (feil utgave).
     var erstatter: UUID? = nil
     @State private var velgUtgaveFor: UUID?
+    /// Samlingsmodus: platen i samlingen som skal få riktig utgave.
+    @State private var velgUtgaveForPlate: UUID?
     @State private var releaseForValg: Int?
 
     @Environment(Skanner.self) private var skanner
@@ -84,6 +86,11 @@ struct StrekkodeVisning: View {
                    }
                }) { valgt in
             UtgavevelgerVisning(funnId: valgt.id)
+        }
+        // Resultatkortet i samlingsmodus viser en plate i samlingen.
+        .sheet(item: Binding(get: { velgUtgaveForPlate.map(Plateid.init) }, set: { velgUtgaveForPlate = $0?.id }),
+               onDismiss: { samlingsbeskjed = nil }) { valgt in
+            UtgavevelgerVisning(plateId: valgt.id)
         }
     }
 
@@ -259,6 +266,10 @@ struct StrekkodeVisning: View {
                               systemImage: samlingsbeskjed.erVarsel ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(samlingsbeskjed.erVarsel ? Color.aksent : Color(red: 0.184, green: 0.42, blue: 0.31))
+                    }
+                    if samling.plater.contains(where: { $0.id == id }) {
+                        Button("Feil plate? Velg utgaven du har") { velgUtgaveForPlate = id }
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
             case .alleredeSkannet:
