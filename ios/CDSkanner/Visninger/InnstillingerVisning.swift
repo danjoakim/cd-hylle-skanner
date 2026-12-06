@@ -15,6 +15,9 @@ struct InnstillingerVisning: View {
     @State private var valuta = "EUR"
     @State private var bippelyd = true
     @State private var speilTilDiscogs = true
+    @State private var nettside = ""
+    @State private var nettsideBruker = ""
+    @State private var nettsidePassord = ""
     @State private var importbeskjed: String?
     @State private var lastet = false
 
@@ -114,6 +117,23 @@ struct InnstillingerVisning: View {
                 }
 
                 Section {
+                    TextField("Adresse", text: $nettside)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                    TextField("Brukernavn i WordPress", text: $nettsideBruker)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("Applikasjonspassord", text: $nettsidePassord)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Nettside")
+                } footer: {
+                    Text("Anmeldelser sendes som utkast til WordPress. Lag et applikasjonspassord under Profil → Applikasjonspassord i WordPress (ikke det vanlige passordet). Nettsiden må ha tillegget «Olavesen anmeldelser».")
+                }
+
+                Section {
                     Toggle("Bippelyd ved strekkode", isOn: $bippelyd)
                 } footer: {
                     Text("Telefonen vibrerer uansett. Lyden følger lydløs-bryteren.")
@@ -154,6 +174,9 @@ struct InnstillingerVisning: View {
         valuta = innstillinger.valuta
         bippelyd = innstillinger.bippelyd
         speilTilDiscogs = innstillinger.speilTilDiscogs
+        nettside = innstillinger.nettside
+        nettsideBruker = innstillinger.nettsideBruker
+        nettsidePassord = innstillinger.nettsidePassord
     }
 
     private func lagre() {
@@ -173,6 +196,9 @@ struct InnstillingerVisning: View {
         innstillinger.valuta = valuta
         innstillinger.bippelyd = bippelyd
         innstillinger.speilTilDiscogs = speilTilDiscogs
+        innstillinger.nettside = renset(nettside)
+        innstillinger.nettsideBruker = renset(nettsideBruker)
+        innstillinger.nettsidePassord = renset(nettsidePassord)
         innstillinger.lagre()
     }
 }

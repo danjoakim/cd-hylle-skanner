@@ -8,6 +8,9 @@ struct Vurdering: Codable, Hashable {
     var artist: String
     var album: String
     var dato: Date
+    /// Innlegget på nettsiden, når anmeldelsen er sendt dit.
+    var nettsideId: Int?
+    var sendtTilNettside: Date?
 }
 
 /// Noe som kan få terningkast: et funn i butikken eller en plate i samlingen.
@@ -17,16 +20,26 @@ protocol Vurderbar {
     var album: String { get }
     var vurderingsMaster: Int? { get }
     var vurderingsRelease: Int? { get }
+    /// Til faktaboksen på nettsiden.
+    var plateformat: String? { get }
+    var plateaar: String? { get }
+    var discogslenke: URL? { get }
 }
 
 extension Funn: Vurderbar {
     var vurderingsMaster: Int? { treff?.masterId }
     var vurderingsRelease: Int? { treff?.releaseId }
+    var plateformat: String? { formatmerke }
+    var plateaar: String? { treff?.aar }
+    var discogslenke: URL? { treff?.side }
 }
 
 extension Samlingsplate: Vurderbar {
     var vurderingsMaster: Int? { masterId }
     var vurderingsRelease: Int? { releaseId }
+    var plateformat: String? { format.isEmpty ? nil : format }
+    var plateaar: String? { aar }
+    var discogslenke: URL? { discogsSide }
 }
 
 /// Dine egne vurderinger, lagret på telefonen. Første steg mot terningkast fra mange anmeldere.
@@ -73,6 +86,13 @@ final class Vurderinger {
     func settKommentar(_ tekst: String, for funn: some Vurderbar) {
         var ny = vurdering(for: funn) ?? tom(for: funn)
         ny.kommentar = tekst
+        lagre(ny, for: funn)
+    }
+
+    func settSendt(id: Int, for funn: some Vurderbar) {
+        var ny = vurdering(for: funn) ?? tom(for: funn)
+        ny.nettsideId = id
+        ny.sendtTilNettside = Date()
         lagre(ny, for: funn)
     }
 

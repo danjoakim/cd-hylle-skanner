@@ -65,6 +65,14 @@ Platene du eier. Virker uten Discogs-konto.
 | Anmeldelse | Så lang du vil, med ordtelling. Lagres mens du skriver. | `AnmeldelseVisning.swift` |
 | Norske anmeldere (prøveversjon) | «Finn norske terningkast»: Gemini med Google-søk finner norske anmeldelser. Bare treff med lenke til et nettsted fra søket vises. Kun når du trykker. | `Anmelderklient.swift`, `Kritikere.swift`, `KritikerSeksjon.swift` |
 
+## 4b. Nettsiden (olavesen.eu)
+
+| Funksjon | Hva den gjør | Kode |
+|---|---|---|
+| Send til nettsiden | Knapp under anmeldelsen: sender den som utkast til WordPress (tittel «Artist – Album», tekst i avsnitt, ingress, artist, album, år, format, terningkast, Discogs-lenke). Sendt anmeldelse kan oppdateres; status endres ikke, så en publisert anmeldelse forblir publisert. Lenke til utkastet i WordPress. | `Nettsideklient.swift`, `AnmeldelseVisning.swift` |
+| Innstillinger | Adresse (standard https://olavesen.eu), brukernavn og applikasjonspassord (i nøkkelringen). | `InnstillingerVisning.swift` |
+| WordPress-tillegget | «Olavesen anmeldelser»: innholdstypen Anmeldelse på /anmeldelser/, feltboks, terning og faktaboks rundt teksten, kortkoder til Elementor-maler, schema.org Review av MusicAlbum i Yoast-grafen. | `wordpress/olavesen-anmeldelser/` |
+
 ## 5. Albumlister
 
 | Funksjon | Hva den gjør | Kode |
@@ -126,7 +134,7 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 
 - **Nøkler for andre brukere:** en serverfunksjon (for eksempel Supabase i EU) som kaller Gemini, så vanlige brukere slipper egne nøkler. Må på plass før andre enn deg får appen.
 - **Synk mellom enheter:** SwiftData med iCloud, når det trengs.
-- **Magasinside i WordPress:** anmeldelser i egen artikkelmal. Krever at anmeldelsene ligger i en database på en server.
+- **Nytt design for olavesen.eu:** musikkmagasin med anmeldelsene i front, porteføljen beholdt under en meny i samme design. Elementor og Yoast.
 - **Profiler og flere anmeldere.**
 - **Eget kamera mot gjenskinn:** dempet eksponering (omtrent −0,7 trinn) og varsel om gjenskinn i søkeren («vipp telefonen litt»). Venter etter ønske (5. des. 2026).
 - **Høyere oppløsning eller bildet delt i to** for lengre rekkevidde. Ikke bestemt.
@@ -176,3 +184,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-06 | «Feil plate? Velg utgaven du har» også når du bipper inn i Samling. |
 | 2026-12-06 | Ønskelisten i bakgrunnen: ingen egen seksjon på forsiden, og ingen stjerne på album du har fra før. |
 | 2026-12-06 | «Søk etter plate» i Samling: legg inn plater uten strekkode ved å velge utgaven på Discogs. |
+| 2026-12-06 | Nettsiden: WordPress-tillegget «Olavesen anmeldelser» og «Send til nettsiden» i appen (utkast via REST-API og applikasjonspassord). |

@@ -34,6 +34,11 @@ final class Innstillinger {
     var geminiNokkel: String
     var mistralNokkel: String
     var discogsToken: String
+    /// Nettsiden anmeldelsene sendes til (WordPress med tillegget «Olavesen anmeldelser»).
+    var nettside: String
+    var nettsideBruker: String
+    /// Applikasjonspassord fra WordPress (Profil → Applikasjonspassord), ikke det vanlige passordet.
+    var nettsidePassord: String
 
     private let lager = UserDefaults.standard
 
@@ -50,6 +55,9 @@ final class Innstillinger {
         geminiNokkel = Nokkelring.les("gemini")
         mistralNokkel = Nokkelring.les("mistral")
         discogsToken = Nokkelring.les("discogs")
+        nettside = lager.string(forKey: "nettside") ?? "https://olavesen.eu"
+        nettsideBruker = lager.string(forKey: "nettsideBruker") ?? ""
+        nettsidePassord = Nokkelring.les("nettside")
     }
 
     func settFormat(_ nytt: Formatvalg) {
@@ -67,6 +75,9 @@ final class Innstillinger {
         Nokkelring.skriv(geminiNokkel, konto: "gemini")
         Nokkelring.skriv(mistralNokkel, konto: "mistral")
         Nokkelring.skriv(discogsToken, konto: "discogs")
+        Nokkelring.skriv(nettsidePassord, konto: "nettside")
+        lager.set(nettside, forKey: "nettside")
+        lager.set(nettsideBruker, forKey: "nettsideBruker")
     }
 
     var harBildeNokkel: Bool {
@@ -77,6 +88,7 @@ final class Innstillinger {
     }
 
     var harDiscogs: Bool { !discogsToken.isEmpty }
+    var harNettside: Bool { !nettside.isEmpty && !nettsideBruker.isEmpty && !nettsidePassord.isEmpty }
 
     var modellnavn: String {
         switch leverandor {
