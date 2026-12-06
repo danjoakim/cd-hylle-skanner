@@ -287,6 +287,16 @@ actor DiscogsKlient {
                 side < (svar.pagination?.pages ?? 1))
     }
 
+    /// Fritt søk etter utgaver, for eksempel «Pink Floyd Division Bell» eller «CD EMD 1055».
+    func sokUtgaver(_ tekst: String) async throws -> [Utgave] {
+        let data = try await hent("/database/search", [
+            URLQueryItem(name: "type", value: "release"),
+            URLQueryItem(name: "q", value: tekst),
+            URLQueryItem(name: "per_page", value: "50"),
+        ])
+        return (try JSONDecoder().decode(Utgavesok.self, from: data).results ?? []).map(\.utgave)
+    }
+
     /// Når albumet ikke har master: søk på artist og tittel.
     func utgaverMedTittel(artist: String, album: String) async throws -> [Utgave] {
         let data = try await hent("/database/search", [

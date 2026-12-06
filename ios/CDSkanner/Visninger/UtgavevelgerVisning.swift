@@ -23,6 +23,8 @@ struct UtgavevelgerVisning: View {
     @State private var formatfilter: String?
     @State private var sok = ""
     @State private var valgt: Utgave?
+    @State private var sokeresultat: [Utgave] = []
+    @State private var soker = false
     @State private var bytter = false
 
     private var plate: Samlingsplate? { samling.plater.first { $0.id == plateId } }
@@ -40,6 +42,24 @@ struct UtgavevelgerVisning: View {
 
                 if let feil {
                     Text("Fikk ikke hentet utgavene: \(feil)").foregroundStyle(Color.aksent)
+                }
+
+                // Feil album helt? Søk på Discogs med teksten i søkefeltet.
+                if !sok.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Section {
+                        Button {
+                            Task { await sokPaDiscogs() }
+                        } label: {
+                            Label("Søk på Discogs etter «\(sok)»", systemImage: "magnifyingglass")
+                        }
+                        .disabled(soker)
+                        if soker { ventelinje("Søker …") }
+                        ForEach(sokeresultat) { rad($0) }
+                    } header: {
+                        Text("Søk på Discogs")
+                    } footer: {
+                        Text("For eksempel «Pink Floyd Division Bell» eller katalognummeret «CD EMD 1055».")
+                    }
                 }
 
                 // Vises med en gang de kommer: strekkodesøket er raskt, utgavelisten tregere.
@@ -81,7 +101,7 @@ struct UtgavevelgerVisning: View {
                     }
                 }
             }
-            .searchable(text: $sok, prompt: "Katalognummer, land, plateselskap, år")
+            .searchable(text: $sok, prompt: "Filtrer, eller søk på Discogs")
             .navigationTitle("Velg utgave")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -178,6 +198,10 @@ struct UtgavevelgerVisning: View {
         }
     }
 
+    private func erSamleplate(_ u: Utgave) -> Bool {
+        u.treff.artist.lowercased() == "various" || u.treff.format.contains("Compilation")
+    }
+
     private func ventelinje(_ tekst: String) -> some View {
         HStack(spacing: 10) {
             ProgressView()
@@ -192,7 +216,8 @@ struct UtgavevelgerVisning: View {
             return
         }
         formatfilter = Formatvalg.discogsFormat(forLest: plate.format)
-        master = plate.masterId
+        // En piratsamler («Various») i samlingen skal ikke styre hvilke utgaver som vises.
+        master = plate.artist.lowercased() == "various" ? nil : plate.masterId
         henterUtgaver = true
 
         // Strekkodesøket og utgavelisten hentes samtidig, og vises hver for seg.
@@ -207,7 +232,10 @@ struct UtgavevelgerVisning: View {
         }
         // Uten master: bruk masteren fra strekkodetreffet, ellers søk på artist og tittel.
         if master == nil {
-            if let fraKode = medStrekkode.first(where: { !$0.uoffisiell })?.treff.masterId {
+            // Også uoffisielle treff: en piratkopi av Division Bell hører fortsatt til Division Bell.
+            let fraKode = medStrekkode.first(where: { !$0.uoffisiell && $0.treff.masterId != nil })?.treff.masterId
+                ?? medStrekkode.first(where: { $0.treff.masterId != nil && !erSamleplate($0) })?.treff.masterId
+            if let fraKode {
                 master = fraKode
                 await hentSide()
             } else if !plate.album.isEmpty {
@@ -220,6 +248,17 @@ struct UtgavevelgerVisning: View {
             }
         }
         henterUtgaver = false
+    }
+
+    @MainActor
+    private func sokPaDiscogs() async {
+        soker = true
+        defer { soker = false }
+        do {
+            sokeresultat = sortert(try await skanner.discogsKlient().sokUtgaver(sok))
+        } catch {
+            feil = error.localizedDescription
+        }
     }
 
     @MainActor
@@ -238,8 +277,12 @@ struct UtgavevelgerVisning: View {
         henterUtgaver = true
         defer { henterUtgaver = false }
         do {
+            // Utgavelisten har ikke artistnavn. Ta det fra strekkodetreffet på samme album,
+            // ikke fra «Various» hvis det er en piratsamler som ligger i samlingen nå.
+            let artist = medStrekkode.first(where: { $0.treff.masterId == master && !$0.treff.artist.isEmpty })?.treff.artist
+                ?? (plate.artist.lowercased() == "various" ? "" : plate.artist)
             let svar = try await skanner.discogsKlient()
-                .versjoner(master: master, artist: plate.artist, format: formatfilter, side: nesteSide)
+                .versjoner(master: master, artist: artist, format: formatfilter, side: nesteSide)
             alleUtgaver = sortert(alleUtgaver + svar.utgaver.filter { u in !alleUtgaver.contains { $0.id == u.id } })
             flereSider = svar.flereSider
             nesteSide += 1
