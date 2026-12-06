@@ -12,6 +12,7 @@ struct SamlingsplateVisning: View {
     @Environment(\.dismiss) private var lukk
     @State private var rediger = false
     @State private var byttUtgave = false
+    @State private var velgUtgave = false
     @State private var bekrefter = false
     @State private var utgavebeskjed: String?
     @State private var bekreftFjern = false
@@ -86,6 +87,9 @@ struct SamlingsplateVisning: View {
         .sheet(isPresented: $rediger) {
             NyPlateVisning(plate: plate)
         }
+        .sheet(isPresented: $velgUtgave) {
+            UtgavevelgerVisning(plateId: plate.id)
+        }
         .fullScreenCover(isPresented: $byttUtgave) {
             StrekkodeVisning(samlingsmodus: true, erstatter: plate.id)
         }
@@ -130,6 +134,11 @@ extension SamlingsplateVisning {
                 Text(utgavebeskjed).font(.footnote).foregroundStyle(.secondary)
             }
             if innstillinger.harDiscogs {
+                Button {
+                    velgUtgave = true
+                } label: {
+                    Label("Velg utgaven du har", systemImage: "list.bullet.rectangle")
+                }
                 Button {
                     byttUtgave = true
                 } label: {

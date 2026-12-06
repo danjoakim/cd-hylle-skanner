@@ -54,17 +54,17 @@ struct Samlingsplate: Identifiable, Codable, Hashable {
     }
 
     /// Bytter til en annen utgave av albumet. Beholder plass i samlingen og når den ble lagt til.
-    mutating func bytt(til treff: DiscogsTreff, strekkode: String?) {
+    mutating func bytt(til treff: DiscogsTreff, strekkode: String?, bekreftet: Bool = false) {
         artist = treff.artist
         album = treff.album
         format = Formatvalg.merke(for: treff.format.first ?? "") ?? format
         aar = treff.aar
         releaseId = treff.releaseId
         masterId = treff.masterId ?? masterId
-        miniatyr = treff.miniatyr
-        omslag = treff.omslag
+        miniatyr = treff.miniatyr ?? miniatyr
+        omslag = treff.omslag ?? omslag
         self.strekkode = strekkode ?? self.strekkode
-        utgaveBekreftet = strekkode != nil ? true : utgaveBekreftet
+        utgaveBekreftet = (strekkode != nil || bekreftet) ? true : utgaveBekreftet
     }
 
     init(funn: Funn) {
@@ -231,12 +231,16 @@ final class Samling {
     /// Retter platen til utgaven fra strekkoden.
     /// `fjernGammelPaDiscogs` er for plater der den gamle utgaven kan ligge på Discogs
     /// (du ba selv om å bytte). Gjettede utgaver ble aldri lagt på Discogs, så der trengs det ikke.
-    func byttUtgave(_ id: UUID, til treff: DiscogsTreff, strekkode: String, discogs klient: DiscogsKlient?,
+    /// `strekkode` er nil når du har valgt utgaven selv i utgavevelgeren. Den regnes da som bekreftet.
+    func byttUtgave(_ id: UUID, til treff: DiscogsTreff, strekkode: String?, discogs klient: DiscogsKlient?,
                     fjernGammelPaDiscogs: Bool) async -> (tekst: String, erVarsel: Bool) {
         guard let i = plater.firstIndex(where: { $0.id == id }) else { return ("Fant ikke platen", true) }
         let gammelRelease = plater[i].releaseId
         let sammeUtgave = gammelRelease == treff.releaseId
-        plater[i].bytt(til: treff, strekkode: strekkode)
+        var nyttTreff = treff
+        // Utgavelister mangler ofte artistnavn eller stort omslag; behold det vi har.
+        if nyttTreff.artist.isEmpty { nyttTreff.artist = plater[i].artist }
+        plater[i].bytt(til: nyttTreff, strekkode: strekkode, bekreftet: true)
         byggOppslag()
         lagre()
 

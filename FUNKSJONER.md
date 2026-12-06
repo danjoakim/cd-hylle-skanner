@@ -43,6 +43,7 @@ Platene du eier. Virker uten Discogs-konto.
 | Søk, filtre, sortering | Søk på artist og album. Filtre: Alle, CD, LP, Kassett, Uten terning, RS 500, 1001. Sortering: sist lagt til, artist, album, terningkast. | `SamlingVisning.swift` |
 | Legg i samlingen fra jakten | Fra detaljsiden til et funn. | `FunnDetaljVisning.samlingsseksjon` |
 | Fjern fra samlingen | Bare i appen, ikke på Discogs. Terning og anmeldelse beholdes. | `SamlingsplateVisning` |
+| Velg utgaven du har | Utgavevelger: utgavene med samme strekkode (også uoffisielle piratplater, merket) og alle utgavene av albumet, med format, land, år, plateselskap, katalognummer og antall eiere. Søk på katalognummer eller land. Valgt utgave byttes i samlingen og på Discogs (den gamle fjernes), og regnes som bekreftet. Fra detaljsiden og fra resultatkortet når du bipper inn. | `UtgavevelgerVisning.swift`, `DiscogsKlient.versjoner`, `utgaverMedStrekkode` |
 | Riktig utgave | Utgaver gjettet ut fra tittelen legges ikke på Discogs. Bipper du strekkoden senere, rettes platen og legges på Discogs. «Bipp strekkoden for riktig utgave» på detaljsiden bytter utgaven, også på Discogs (den gamle fjernes). «Dette er riktig utgave» bekrefter en utgave du har sjekket selv, for plater uten strekkode. | `Samling.byttUtgave`, `StrekkodeVisning(erstatter:)` |
 
 ## 3. Om albumet (detaljsiden)
@@ -129,6 +130,8 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 - **Eget kamera mot gjenskinn:** dempet eksponering (omtrent −0,7 trinn) og varsel om gjenskinn i søkeren («vipp telefonen litt»). Venter etter ønske (5. des. 2026).
 - **Høyere oppløsning eller bildet delt i to** for lengre rekkevidde. Ikke bestemt.
 - **Mindre tenking i bildemodellen** for raskere lesing, hvis lesingen er det som tar tid. Må testes mot lesekvaliteten.
+- **Bedre rangering av strekkodetreff:** offisielle før uoffisielle (piratplater med kopiert strekkode), så format, antall eiere på Discogs og land. Samleplater med «Various» trekkes ned. Vurdert 6. des. 2026, venter.
+- **Matrisekode:** felt på detaljsiden som sjekkes mot utgavene for å finne nøyaktig pressing. Discogs-API-et kan ikke søke på matrisekode, så kandidatene må hentes én og én.
 - **Teste lesekvaliteten:** Gemini mot Mistral mot Apples modell.
 - **Norske terningkast:** se om prøveversjonen treffer godt nok, og vurder å legge inn karakterer for hånd.
 - **Rettigheter før App Store:** sjekk bruken av listene og Discogs-omslag før appen gjøres offentlig.
@@ -165,3 +168,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-05 | Bipp retter også gjettet plate med nesten samme tittel (singel mot album). Duplikatvarsel når du bipper inn en annen utgave av et album du har. |
 | 2026-12-05 | Raskere liste: prisene hentes etter at alle funn er slått opp. |
 | 2026-12-05 | Norske albumklassikere som albumliste (uten samlealbum), med filter og fremdriftskort. |
+| 2026-12-06 | Utgavevelger: velg utgaven du faktisk har blant utgavene med samme strekkode og alle utgavene av albumet. |

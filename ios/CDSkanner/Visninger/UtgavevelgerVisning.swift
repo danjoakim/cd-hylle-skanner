@@ -1,0 +1,206 @@
+import SwiftUI
+
+/// Velg utgaven du faktisk har, når appen har valgt feil (feil land, piratplate med samme
+/// strekkode, singel i stedet for album …). Viser utgavene med samme strekkode og alle
+/// utgavene av albumet, og bytter platen i samlingen (og på Discogs hvis det er slått på).
+struct UtgavevelgerVisning: View {
+    let plateId: UUID
+
+    @Environment(Samling.self) private var samling
+    @Environment(Skanner.self) private var skanner
+    @Environment(Innstillinger.self) private var innstillinger
+    @Environment(\.dismiss) private var lukk
+
+    @State private var medStrekkode: [Utgave] = []
+    @State private var alleUtgaver: [Utgave] = []
+    @State private var laster = true
+    @State private var feil: String?
+    @State private var sok = ""
+    @State private var valgt: Utgave?
+    @State private var bytter = false
+
+    private var plate: Samlingsplate? { samling.plater.first { $0.id == plateId } }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let plate {
+                    Section {
+                        PlateRad(plate: plate)
+                    } header: {
+                        Text("Nå i samlingen")
+                    }
+                }
+
+                if laster {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Henter utgaver fra Discogs …").foregroundStyle(.secondary)
+                    }
+                } else if let feil {
+                    Text("Fikk ikke hentet utgavene: \(feil)").foregroundStyle(Color.aksent)
+                } else {
+                    let kode = filtrert(medStrekkode)
+                    if !kode.isEmpty {
+                        Section {
+                            ForEach(kode) { rad($0) }
+                        } header: {
+                            Text("Samme strekkode (\(kode.count))")
+                        } footer: {
+                            Text("Uoffisielle utgaver er ofte piratplater som har kopiert strekkoden.")
+                        }
+                    }
+                    let resten = filtrert(alleUtgaver.filter { u in !medStrekkode.contains { $0.id == u.id } })
+                    if !resten.isEmpty {
+                        Section {
+                            ForEach(resten) { rad($0) }
+                        } header: {
+                            Text("Alle utgaver av albumet (\(resten.count))")
+                        }
+                    }
+                    if kode.isEmpty && resten.isEmpty {
+                        Text(sok.isEmpty ? "Fant ingen utgaver på Discogs." : "Ingen utgaver passer «\(sok)».")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .searchable(text: $sok, prompt: "Katalognummer, land, plateselskap, år")
+            .navigationTitle("Velg utgave")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Avbryt") { lukk() }
+                }
+            }
+            .task { await hentUtgaver() }
+            .confirmationDialog(bekreftTittel, isPresented: Binding(get: { valgt != nil }, set: { if !$0 { valgt = nil } }),
+                                titleVisibility: .visible, presenting: valgt) { utgave in
+                Button("Bytt til denne utgaven") { bytt(til: utgave) }
+            } message: { _ in
+                if skanner.speilklient() != nil {
+                    Text("Den gamle utgaven fjernes fra Discogs-samlingen din, og denne legges inn. Terningkast og anmeldelse beholdes.")
+                } else {
+                    Text("Terningkast og anmeldelse beholdes.")
+                }
+            }
+            .overlay {
+                if bytter {
+                    ProgressView("Bytter utgave …")
+                        .padding(20)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+        }
+    }
+
+    private var bekreftTittel: String {
+        guard let valgt else { return "" }
+        return "Bytte til \(valgt.beskrivelse)?"
+    }
+
+    private func rad(_ utgave: Utgave) -> some View {
+        let erNaa = utgave.id == plate?.releaseId
+        return Button {
+            if !erNaa { valgt = utgave }
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                AsyncImage(url: utgave.treff.miniatyr) { bilde in
+                    bilde.resizable().scaledToFill()
+                } placeholder: {
+                    Color(.secondarySystemBackground)
+                }
+                .frame(width: 48, height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(utgave.beskrivelse.isEmpty ? utgave.treff.album : utgave.beskrivelse)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                    let selskap = [utgave.plateselskap, utgave.katalognummer]
+                        .compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " – ")
+                    if !selskap.isEmpty {
+                        Text(selskap).font(.caption).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 6) {
+                        if erNaa {
+                            Text("Din nå").merke(Color.aksent)
+                        }
+                        if utgave.uoffisiell {
+                            Text("Uoffisiell").merke(.red)
+                        }
+                        if let eiere = utgave.eiere {
+                            Text("\(eiere) eier den på Discogs").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .disabled(erNaa || bytter)
+    }
+
+    private func filtrert(_ utgaver: [Utgave]) -> [Utgave] {
+        let ord = sok.lowercased().split(separator: " ").map(String.init)
+        guard !ord.isEmpty else { return utgaver }
+        return utgaver.filter { u in
+            let tekst = [u.beskrivelse, u.plateselskap ?? "", u.katalognummer ?? "", u.treff.album]
+                .joined(separator: " ").lowercased()
+            return ord.allSatisfy { tekst.contains($0) }
+        }
+    }
+
+    /// Offisielle først, så samme format som platen, så flest eiere.
+    private func sortert(_ utgaver: [Utgave]) -> [Utgave] {
+        let format = plate?.format ?? ""
+        return utgaver.sorted { a, b in
+            if a.uoffisiell != b.uoffisiell { return !a.uoffisiell }
+            let aFormat = Formatvalg.merke(for: a.treff.format.first ?? "") == format
+            let bFormat = Formatvalg.merke(for: b.treff.format.first ?? "") == format
+            if aFormat != bFormat { return aFormat }
+            return (a.eiere ?? 0) > (b.eiere ?? 0)
+        }
+    }
+
+    private func hentUtgaver() async {
+        guard let plate else { return }
+        guard innstillinger.harDiscogs else {
+            feil = "Utgavevelgeren trenger Discogs-token."
+            laster = false
+            return
+        }
+        let klient = skanner.discogsKlient()
+        do {
+            if let kode = plate.strekkode {
+                medStrekkode = sortert(try await klient.utgaverMedStrekkode(kode))
+            }
+            if let master = plate.masterId ?? medStrekkode.first(where: { !$0.uoffisiell })?.treff.masterId {
+                alleUtgaver = sortert(try await klient.versjoner(master: master, artist: plate.artist))
+            } else if !plate.album.isEmpty {
+                alleUtgaver = sortert(try await klient.utgaverMedTittel(artist: plate.artist, album: plate.album))
+            }
+        } catch {
+            feil = error.localizedDescription
+        }
+        laster = false
+    }
+
+    private func bytt(til utgave: Utgave) {
+        bytter = true
+        Task {
+            _ = await samling.byttUtgave(plateId, til: utgave.treff, strekkode: nil,
+                                         discogs: skanner.speilklient(), fjernGammelPaDiscogs: true)
+            bytter = false
+            lukk()
+        }
+    }
+}
+
+private extension Text {
+    func merke(_ farge: Color) -> some View {
+        self.font(.caption2.weight(.bold))
+            .foregroundStyle(farge)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .overlay(Capsule().stroke(farge.opacity(0.6), lineWidth: 1))
+    }
+}

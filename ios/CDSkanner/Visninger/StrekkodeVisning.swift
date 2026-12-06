@@ -7,6 +7,7 @@ struct StrekkodeVisning: View {
     var samlingsmodus = false
     /// Platen i samlingen som skal byttes til utgaven du bipper (feil utgave).
     var erstatter: UUID? = nil
+    @State private var velgUtgaveFor: UUID?
 
     @Environment(Skanner.self) private var skanner
     @Environment(Innstillinger.self) private var innstillinger
@@ -72,7 +73,12 @@ struct StrekkodeVisning: View {
             .padding()
         }
         .animation(.snappy, value: sisteStatus)
+        .sheet(item: Binding(get: { velgUtgaveFor.map(Plateid.init) }, set: { velgUtgaveFor = $0?.id })) { valgt in
+            UtgavevelgerVisning(plateId: valgt.id)
+        }
     }
+
+    private struct Plateid: Identifiable { let id: UUID }
 
     private func haandter(_ kode: String) {
         // Samme kode blir sett mange ganger i sekundet mens den er i bildet.
@@ -228,6 +234,8 @@ struct StrekkodeVisning: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(samlingsbeskjed.erVarsel ? Color.aksent : Color(red: 0.184, green: 0.42, blue: 0.31))
                     }
+                    Button("Feil plate? Velg utgaven du har") { velgUtgaveFor = id }
+                        .font(.subheadline.weight(.semibold))
                 }
             case .iSamlingen(let id):
                 VStack(alignment: .leading, spacing: 8) {

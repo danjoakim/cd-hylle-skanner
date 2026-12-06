@@ -252,6 +252,54 @@ actor DiscogsKlient {
         _ = try await hent("/users/\(stikomponent(bruker))/collection/folders/1/releases/\(releaseId)", [], metode: "POST")
     }
 
+    // MARK: - Utgavevelger
+
+    /// Alle utgivelser med strekkoden, også de uoffisielle (piratplater kopierer ofte koden).
+    func utgaverMedStrekkode(_ kode: String) async throws -> [Utgave] {
+        var varianter = [kode]
+        if kode.count == 13, kode.hasPrefix("0") { varianter.append(String(kode.dropFirst())) }
+        var alle: [Utgave] = []
+        for variant in varianter {
+            let data = try await hent("/database/search", [
+                URLQueryItem(name: "type", value: "release"),
+                URLQueryItem(name: "barcode", value: variant),
+                URLQueryItem(name: "per_page", value: "50"),
+            ])
+            let svar = try JSONDecoder().decode(Utgavesok.self, from: data)
+            for r in svar.results ?? [] where !alle.contains(where: { $0.id == r.id }) {
+                alle.append(r.utgave)
+            }
+            if !alle.isEmpty { break }
+        }
+        return alle
+    }
+
+    /// Alle utgaver av albumet (versjonene under Discogs-masteren).
+    func versjoner(master: Int, artist: String) async throws -> [Utgave] {
+        var alle: [Utgave] = []
+        for side in 1...3 {
+            let data = try await hent("/masters/\(master)/versions", [
+                URLQueryItem(name: "per_page", value: "100"),
+                URLQueryItem(name: "page", value: "\(side)"),
+            ])
+            let svar = try JSONDecoder().decode(Versjonssvar.self, from: data)
+            alle += (svar.versions ?? []).map { $0.utgave(master: master, artist: artist) }
+            if side >= (svar.pagination?.pages ?? 1) { break }
+        }
+        return alle
+    }
+
+    /// Når albumet ikke har master: søk på artist og tittel.
+    func utgaverMedTittel(artist: String, album: String) async throws -> [Utgave] {
+        let data = try await hent("/database/search", [
+            URLQueryItem(name: "type", value: "release"),
+            URLQueryItem(name: "artist", value: artist),
+            URLQueryItem(name: "release_title", value: album),
+            URLQueryItem(name: "per_page", value: "50"),
+        ])
+        return (try JSONDecoder().decode(Utgavesok.self, from: data).results ?? []).map(\.utgave)
+    }
+
     /// Fjerner ett eksemplar av utgivelsen fra samlingen, uansett mappe.
     /// Gir false hvis utgivelsen ikke lå i samlingen.
     func fjernFraSamling(bruker: String, releaseId: Int) async throws -> Bool {
@@ -441,4 +489,89 @@ extension DiscogsTreff {
             omslag: r.cover_image.flatMap { $0.isEmpty ? nil : URL(string: $0) }
         )
     }
+}
+
+// MARK: - Utgaver til utgavevelgeren
+
+/// Én utgave av et album, med det som skiller den fra de andre.
+struct Utgave: Identifiable, Hashable {
+    let treff: DiscogsTreff
+    let plateselskap: String?
+    let katalognummer: String?
+    let eiere: Int?
+    let uoffisiell: Bool
+
+    var id: Int { treff.releaseId }
+
+    /// «CD, Album · Norway · 1994»
+    var beskrivelse: String {
+        [treff.format.prefix(3).joined(separator: ", "), treff.land, treff.aar]
+            .compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    }
+}
+
+private struct Utgavesok: Decodable {
+    struct Resultat: Decodable {
+        struct Fellesskap: Decodable { let have: Int? }
+        let id: Int
+        let master_id: Int?
+        let title: String?
+        let year: String?
+        let country: String?
+        let format: [String]?
+        let label: [String]?
+        let catno: String?
+        let thumb: String?
+        let cover_image: String?
+        let community: Fellesskap?
+
+        var utgave: Utgave {
+            // Tittelen er «Artist - Album».
+            let deler = (title ?? "").components(separatedBy: " - ")
+            let artist = deler.count > 1 ? Tekst.rensDiscogsNavn(deler[0]) : ""
+            let album = deler.count > 1 ? deler.dropFirst().joined(separator: " - ") : (title ?? "")
+            let format = self.format ?? []
+            let treff = DiscogsTreff(
+                releaseId: id, masterId: (master_id ?? 0) > 0 ? master_id : nil,
+                artist: artist, album: album, aar: (year?.isEmpty == false && year != "0") ? year : nil,
+                land: country, format: format,
+                miniatyr: thumb.flatMap { $0.isEmpty ? nil : URL(string: $0) },
+                omslag: cover_image.flatMap { $0.isEmpty ? nil : URL(string: $0) })
+            return Utgave(treff: treff, plateselskap: label?.first, katalognummer: catno,
+                          eiere: community?.have, uoffisiell: format.contains("Unofficial Release"))
+        }
+    }
+    let results: [Resultat]?
+}
+
+private struct Versjonssvar: Decodable {
+    struct Sider: Decodable { let pages: Int? }
+    struct Versjon: Decodable {
+        struct Statistikk: Decodable {
+            struct Fellesskap: Decodable { let in_collection: Int? }
+            let community: Fellesskap?
+        }
+        let id: Int
+        let title: String?
+        let format: String?
+        let label: String?
+        let catno: String?
+        let country: String?
+        let released: String?
+        let thumb: String?
+        let stats: Statistikk?
+
+        func utgave(master: Int, artist: String) -> Utgave {
+            let format = (self.format ?? "").components(separatedBy: ", ").filter { !$0.isEmpty }
+            let aar = released.map { String($0.prefix(4)) }.flatMap { $0.count == 4 && $0 != "0000" ? $0 : nil }
+            let bilde = thumb.flatMap { $0.isEmpty ? nil : URL(string: $0) }
+            let treff = DiscogsTreff(releaseId: id, masterId: master, artist: artist, album: title ?? "",
+                                     aar: aar, land: country, format: format, miniatyr: bilde, omslag: bilde)
+            return Utgave(treff: treff, plateselskap: label, katalognummer: catno,
+                          eiere: stats?.community?.in_collection,
+                          uoffisiell: format.contains("Unofficial Release"))
+        }
+    }
+    let pagination: Sider?
+    let versions: [Versjon]?
 }
