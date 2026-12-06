@@ -36,6 +36,7 @@ Platene du eier. Virker uten Discogs-konto.
 |---|---|---|
 | Egen samling | Lagres på telefonen og kommer med i iCloud-sikkerhetskopien. | `Samling.swift` (`min-samling.json`) |
 | Bipp inn platene | Strekkodeskanner i samlingsmodus: platene går rett i samlingen, ikke i jakten. Duplikatvarsel: samme utgave legges ikke inn igjen («Du har denne fra før»), og en annen utgave av et album du har, legges inn med varsel og vibrasjon. | `StrekkodeVisning(samlingsmodus:)` |
+| Søk på Discogs | For plater uten strekkode: søk på artist, tittel eller katalognummer og trykk på utgaven du har. Den regnes som bekreftet og legges også på Discogs hvis det er slått på. I «+»-menyen i Samling. | `DiscogsSokVisning.swift` |
 | Skriv inn selv | Artist, album, format og år for hånd. Kan også redigeres senere. | `NyPlateVisning` |
 | Hent fra Discogs | Henter Discogs-samlingen og legger inn platene som mangler. Fjerner aldri noe. | `Samling.hentFraDiscogs` |
 | Legg på Discogs også | Valg i innstillingene: nye plater legges også i Discogs-samlingen. | `Innstillinger.speilTilDiscogs` |
@@ -174,3 +175,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-06 | Utgavevelgeren virker fra resultatkortet etter bipp også når platen ikke er i samlingen (viste «Fant ingen flere utgaver»). |
 | 2026-12-06 | «Feil plate? Velg utgaven du har» også når du bipper inn i Samling. |
 | 2026-12-06 | Ønskelisten i bakgrunnen: ingen egen seksjon på forsiden, og ingen stjerne på album du har fra før. |
+| 2026-12-06 | «Søk på Discogs» i Samling: legg inn plater uten strekkode ved å velge utgaven på Discogs. |

@@ -15,6 +15,7 @@ struct SamlingVisning: View {
 
     @State private var visStrekkode = false
     @State private var visNyPlate = false
+    @State private var visDiscogsSok = false
     @State private var visInnstillinger = false
     @State private var manglerDiscogs = false
     @State private var importbeskjed: String?
@@ -74,6 +75,11 @@ struct SamlingVisning: View {
                         Button(action: bippInn) {
                             Label("Bipp inn med strekkode", systemImage: "barcode.viewfinder")
                         }
+                        Button {
+                            if innstillinger.harDiscogs { visDiscogsSok = true } else { manglerDiscogs = true }
+                        } label: {
+                            Label("Søk på Discogs", systemImage: "magnifyingglass")
+                        }
                         Button { visNyPlate = true } label: {
                             Label("Skriv inn selv", systemImage: "square.and.pencil")
                         }
@@ -92,6 +98,9 @@ struct SamlingVisning: View {
             }
             .sheet(isPresented: $visNyPlate) {
                 NyPlateVisning()
+            }
+            .sheet(isPresented: $visDiscogsSok) {
+                DiscogsSokVisning()
             }
             .sheet(isPresented: $visInnstillinger, onDismiss: { skanner.innstillingerEndret() }) {
                 InnstillingerVisning()
