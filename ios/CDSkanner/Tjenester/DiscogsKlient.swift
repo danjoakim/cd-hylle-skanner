@@ -274,19 +274,17 @@ actor DiscogsKlient {
         return alle
     }
 
-    /// Alle utgaver av albumet (versjonene under Discogs-masteren).
-    func versjoner(master: Int, artist: String) async throws -> [Utgave] {
-        var alle: [Utgave] = []
-        for side in 1...3 {
-            let data = try await hent("/masters/\(master)/versions", [
-                URLQueryItem(name: "per_page", value: "100"),
-                URLQueryItem(name: "page", value: "\(side)"),
-            ])
-            let svar = try JSONDecoder().decode(Versjonssvar.self, from: data)
-            alle += (svar.versions ?? []).map { $0.utgave(master: master, artist: artist) }
-            if side >= (svar.pagination?.pages ?? 1) { break }
-        }
-        return alle
+    /// Én side med utgaver av albumet (versjonene under Discogs-masteren).
+    /// Kjente album har hundrevis av utgaver, og dette kallet er tregt hos Discogs,
+    /// så det hentes én side om gangen, helst bare i ett format.
+    func versjoner(master: Int, artist: String, format: String?, side: Int) async throws -> (utgaver: [Utgave], flereSider: Bool) {
+        var sporring = [URLQueryItem(name: "per_page", value: "50"),
+                        URLQueryItem(name: "page", value: "\(side)")]
+        if let format { sporring.append(URLQueryItem(name: "format", value: format)) }
+        let data = try await hent("/masters/\(master)/versions", sporring)
+        let svar = try JSONDecoder().decode(Versjonssvar.self, from: data)
+        return ((svar.versions ?? []).map { $0.utgave(master: master, artist: artist) },
+                side < (svar.pagination?.pages ?? 1))
     }
 
     /// Når albumet ikke har master: søk på artist og tittel.

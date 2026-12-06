@@ -13,8 +13,14 @@ struct UtgavevelgerVisning: View {
 
     @State private var medStrekkode: [Utgave] = []
     @State private var alleUtgaver: [Utgave] = []
-    @State private var laster = true
+    @State private var henterStrekkode = false
+    @State private var henterUtgaver = false
     @State private var feil: String?
+    @State private var master: Int?
+    @State private var nesteSide = 1
+    @State private var flereSider = false
+    /// Discogs-formatet utgavene filtreres på («CD», «Vinyl», «Cassette»), nil for alle.
+    @State private var formatfilter: String?
     @State private var sok = ""
     @State private var valgt: Utgave?
     @State private var bytter = false
@@ -32,35 +38,46 @@ struct UtgavevelgerVisning: View {
                     }
                 }
 
-                if laster {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("Henter utgaver fra Discogs …").foregroundStyle(.secondary)
-                    }
-                } else if let feil {
+                if let feil {
                     Text("Fikk ikke hentet utgavene: \(feil)").foregroundStyle(Color.aksent)
-                } else {
-                    let kode = filtrert(medStrekkode)
-                    if !kode.isEmpty {
-                        Section {
-                            ForEach(kode) { rad($0) }
-                        } header: {
-                            Text("Samme strekkode (\(kode.count))")
-                        } footer: {
-                            Text("Uoffisielle utgaver er ofte piratplater som har kopiert strekkoden.")
-                        }
+                }
+
+                // Vises med en gang de kommer: strekkodesøket er raskt, utgavelisten tregere.
+                let kode = filtrert(medStrekkode)
+                if henterStrekkode || !kode.isEmpty {
+                    Section {
+                        if henterStrekkode { ventelinje("Henter utgaver med samme strekkode …") }
+                        ForEach(kode) { rad($0) }
+                    } header: {
+                        Text("Samme strekkode (\(kode.count))")
+                    } footer: {
+                        Text("Uoffisielle utgaver er ofte piratplater som har kopiert strekkoden.")
                     }
-                    let resten = filtrert(alleUtgaver.filter { u in !medStrekkode.contains { $0.id == u.id } })
-                    if !resten.isEmpty {
-                        Section {
-                            ForEach(resten) { rad($0) }
-                        } header: {
-                            Text("Alle utgaver av albumet (\(resten.count))")
-                        }
-                    }
-                    if kode.isEmpty && resten.isEmpty {
-                        Text(sok.isEmpty ? "Fant ingen utgaver på Discogs." : "Ingen utgaver passer «\(sok)».")
+                }
+
+                let resten = filtrert(alleUtgaver.filter { u in !medStrekkode.contains { $0.id == u.id } })
+                Section {
+                    ForEach(resten) { rad($0) }
+                    if henterUtgaver {
+                        ventelinje("Henter utgaver av albumet …")
+                    } else if flereSider {
+                        Button("Hent flere utgaver") { Task { await hentSide() } }
+                    } else if resten.isEmpty && !henterStrekkode {
+                        Text(sok.isEmpty ? "Fant ingen flere utgaver." : "Ingen utgaver passer «\(sok)».")
                             .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text(formatfilter.map { "Utgaver av albumet på \($0 == "Vinyl" ? "LP" : $0 == "Cassette" ? "kassett" : $0)" }
+                         ?? "Alle utgaver av albumet")
+                } footer: {
+                    if formatfilter != nil, master != nil {
+                        Button("Vis alle formater") {
+                            formatfilter = nil
+                            alleUtgaver = []
+                            nesteSide = 1
+                            Task { await hentSide() }
+                        }
+                        .font(.footnote)
                     }
                 }
             }
@@ -161,27 +178,74 @@ struct UtgavevelgerVisning: View {
         }
     }
 
+    private func ventelinje(_ tekst: String) -> some View {
+        HStack(spacing: 10) {
+            ProgressView()
+            Text(tekst).foregroundStyle(.secondary)
+        }
+    }
+
     private func hentUtgaver() async {
         guard let plate else { return }
         guard innstillinger.harDiscogs else {
             feil = "Utgavevelgeren trenger Discogs-token."
-            laster = false
             return
         }
-        let klient = skanner.discogsKlient()
-        do {
+        formatfilter = Formatvalg.discogsFormat(forLest: plate.format)
+        master = plate.masterId
+        henterUtgaver = true
+
+        // Strekkodesøket og utgavelisten hentes samtidig, og vises hver for seg.
+        await withTaskGroup(of: Void.self) { gruppe in
             if let kode = plate.strekkode {
-                medStrekkode = sortert(try await klient.utgaverMedStrekkode(kode))
+                henterStrekkode = true
+                gruppe.addTask { await hentStrekkode(kode) }
             }
-            if let master = plate.masterId ?? medStrekkode.first(where: { !$0.uoffisiell })?.treff.masterId {
-                alleUtgaver = sortert(try await klient.versjoner(master: master, artist: plate.artist))
+            if master != nil {
+                gruppe.addTask { await hentSide() }
+            }
+        }
+        // Uten master: bruk masteren fra strekkodetreffet, ellers søk på artist og tittel.
+        if master == nil {
+            if let fraKode = medStrekkode.first(where: { !$0.uoffisiell })?.treff.masterId {
+                master = fraKode
+                await hentSide()
             } else if !plate.album.isEmpty {
-                alleUtgaver = sortert(try await klient.utgaverMedTittel(artist: plate.artist, album: plate.album))
+                do {
+                    alleUtgaver = sortert(try await skanner.discogsKlient()
+                        .utgaverMedTittel(artist: plate.artist, album: plate.album))
+                } catch {
+                    feil = error.localizedDescription
+                }
             }
+        }
+        henterUtgaver = false
+    }
+
+    @MainActor
+    private func hentStrekkode(_ kode: String) async {
+        do {
+            medStrekkode = sortert(try await skanner.discogsKlient().utgaverMedStrekkode(kode))
         } catch {
             feil = error.localizedDescription
         }
-        laster = false
+        henterStrekkode = false
+    }
+
+    @MainActor
+    private func hentSide() async {
+        guard let master, let plate else { return }
+        henterUtgaver = true
+        defer { henterUtgaver = false }
+        do {
+            let svar = try await skanner.discogsKlient()
+                .versjoner(master: master, artist: plate.artist, format: formatfilter, side: nesteSide)
+            alleUtgaver = sortert(alleUtgaver + svar.utgaver.filter { u in !alleUtgaver.contains { $0.id == u.id } })
+            flereSider = svar.flereSider
+            nesteSide += 1
+        } catch {
+            feil = error.localizedDescription
+        }
     }
 
     private func bytt(til utgave: Utgave) {
