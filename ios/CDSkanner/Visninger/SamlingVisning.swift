@@ -78,7 +78,7 @@ struct SamlingVisning: View {
                         Button {
                             if innstillinger.harDiscogs { visDiscogsSok = true } else { manglerDiscogs = true }
                         } label: {
-                            Label("Søk på Discogs", systemImage: "magnifyingglass")
+                            Label("Søk etter plate", systemImage: "magnifyingglass")
                         }
                         Button { visNyPlate = true } label: {
                             Label("Skriv inn selv", systemImage: "square.and.pencil")

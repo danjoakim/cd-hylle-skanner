@@ -47,7 +47,7 @@ struct DiscogsSokVisning: View {
             .searchable(text: $sok, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Artist, tittel eller katalognummer")
             .onSubmit(of: .search) { Task { await sokNa() } }
-            .navigationTitle("Søk på Discogs")
+            .navigationTitle("Søk etter plate")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
