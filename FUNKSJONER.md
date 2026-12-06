@@ -22,7 +22,7 @@ Til bruk i butikken: finn ut hva som står i hylla uten å stå tett inntil.
 | Strekkode i bilde | Strekkoder i vanlige bilder leses først og gir nøyaktig utgave uten bildemodell. | `Strekkodeleser.swift` |
 | Live strekkodeskanning | «Strekkode»: hold baksiden foran kameraet. Bipp og vibrasjon, plate etter plate. Deler flere pressinger koden, velges riktig format og deretter norsk, skandinavisk eller europeisk utgave. | `StrekkodeVisning.swift`, `Bipper.swift`, `bipp.wav` |
 | Har du den fra før? | Funn merkes «Har fra før» (samme utgave) eller «Har albumet» (annen utgave), sjekket mot Min samling. | `Samling.eierstatus` |
-| Ønsketreff | Plater på ønskelisten legges øverst med stjerne. | `Onskeliste.swift` |
+| Ønsketreff | Ønskelisten ligger i bakgrunnen: funn som passer, får en stjerne der de står i listen. Ingen egen seksjon øverst, og ingen stjerne på album du har fra før. | `HovedVisning.erOnsket`, `Onskeliste.swift` |
 | Del listen | Funnene kan deles som tekst (semikolonseparert). | `Skanner.delbarTekst` |
 | Tøm listen | Knappen ved «Funnet» (og «Ny økt» i ⋯-menyen) tømmer funn og bilder etter bekreftelse. Ønskeliste og samling beholdes. | `Skanner.nyOkt` |
 | Bilde fra bilderullen | I ⋯-menyen, til testing hjemme og i simulatoren. | `HovedVisning.swift` |
@@ -173,3 +173,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-06 | Utgavevelgeren: fritt søk på Discogs, og riktig album selv når en piratsamler ligger i samlingen. |
 | 2026-12-06 | Utgavevelgeren virker fra resultatkortet etter bipp også når platen ikke er i samlingen (viste «Fant ingen flere utgaver»). |
 | 2026-12-06 | «Feil plate? Velg utgaven du har» også når du bipper inn i Samling. |
+| 2026-12-06 | Ønskelisten i bakgrunnen: ingen egen seksjon på forsiden, og ingen stjerne på album du har fra før. |

@@ -46,7 +46,10 @@ struct HovedVisning: View {
     /// Formatmerket i listen trengs bare når alle formater er med.
     private var visFormat: Bool { innstillinger.formatvalg == .alle }
 
-    private var onsketreff: [Funn] { skanner.funn.filter { onskeliste.treffer($0) } }
+    /// Ønskelisten ligger i bakgrunnen: et funn får stjerne bare hvis du ikke har albumet fra før.
+    private func erOnsket(_ funn: Funn) -> Bool {
+        onskeliste.treffer(funn) && samling.eierstatus(for: funn) == .nei
+    }
 
     private var sorterteFunn: [Funn] {
         skanner.funn.sorted {
@@ -91,19 +94,6 @@ struct HovedVisning: View {
                     }
                 }
 
-                if !onsketreff.isEmpty {
-                    Section {
-                        ForEach(onsketreff) { funn in
-                            NavigationLink(value: funn.id) {
-                                FunnRad(funn: funn, erOnsket: true, visFormat: visFormat, eier: samling.eierstatus(for: funn),
-                                        terning: vurderinger.terning(for: funn), lister: albumlister.treff(for: funn))
-                            }
-                        }
-                    } header: {
-                        Label("På ønskelisten", systemImage: "star.fill")
-                    }
-                }
-
                 if skanner.funn.isEmpty {
                     if skanner.bilder.isEmpty {
                         Section {
@@ -114,7 +104,7 @@ struct HovedVisning: View {
                     Section {
                         ForEach(sorterteFunn) { funn in
                             NavigationLink(value: funn.id) {
-                                FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: visFormat,
+                                FunnRad(funn: funn, erOnsket: erOnsket(funn), visFormat: visFormat,
                                         eier: samling.eierstatus(for: funn), terning: vurderinger.terning(for: funn),
                                         lister: albumlister.treff(for: funn))
                             }

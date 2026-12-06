@@ -239,7 +239,7 @@ struct StrekkodeVisning: View {
             case .funnet(let id):
                 VStack(alignment: .leading, spacing: 8) {
                     if let funn = skanner.funn.first(where: { $0.id == id }) {
-                        FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn), visFormat: true,
+                        FunnRad(funn: funn, erOnsket: onskeliste.treffer(funn) && samling.eierstatus(for: funn) == .nei, visFormat: true,
                                 lister: albumlister.treff(for: funn))
                     } else {
                         Text("Lagt i listen")
