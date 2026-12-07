@@ -104,7 +104,7 @@ Platene du eier. Virker uten Discogs-konto.
 ## 8. Utseende
 
 - Navnet Skivejeger i Playfair Display Black Italic.
-- App-ikon: jegeren med hatt, bart og lupe på grønn bakgrunn.
+- App-ikon: en plate med oksblodrød etikett og serif-S (Lora), og en dartpil med gullflight som står skrått ut av rillene. Kilden ligger i `design/ikon/appikon-gullpil.svg`.
 - Aksentfarge #B4410F.
 - Skisser av skjermene ligger i designlerretet «CD-skanner – skjermbilder».
 
@@ -189,3 +189,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-07 | Min samling sorteres alfabetisk etter artist som standard, med bokstavoverskrifter og bokstavregister. |
 | 2026-12-07 | Listemerkene er fjernet fra rutenettet i Min samling og vises som stille tekst i listevisningen. Detaljsiden og filtrene viser fortsatt listene. |
 | 2026-12-07 | Listelapper: runde «prislapper» på omslaget i rutenettet, én per liste. |
+| 2026-12-07 | Nytt app-ikon: S-en i plata med en gull dartpil i rillene. |
