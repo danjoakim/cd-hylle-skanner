@@ -559,9 +559,6 @@ struct PlateRute: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            if !lister.isEmpty {
-                Listemerker(treff: lister, liten: true)
-            }
         }
     }
 }
@@ -595,7 +592,14 @@ struct PlateRad: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        Listemerker(treff: lister, liten: true)
+                        // Listene som stille tekst, ikke merker, så raden holder seg rolig.
+                        if !lister.isEmpty {
+                            Text(lister.map(\.merke).joined(separator: " · "))
+                                .font(.caption)
+                                .foregroundStyle(Color.aksent)
+                                .lineLimit(1)
+                                .accessibilityLabel(lister.map { t in t.nr.map { "Nummer \($0) på \(t.navn)" } ?? "På \(t.navn)" }.joined(separator: ", "))
+                        }
                     }
                 }
             }
