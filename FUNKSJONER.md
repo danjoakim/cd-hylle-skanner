@@ -80,7 +80,7 @@ Platene du eier. Virker uten Discogs-konto.
 |---|---|---|
 | Rolling Stone 500 | 2023-utgaven, med plassering («RS 500 #42»). | `lister.json`, `Albumlister.swift` |
 | 1001 album du må høre før du dør | Første utgave (2005), som den norske boka fra 2006 bygger på. | `lister.json` |
-| Merker | På funn i jakten og på detaljsiden. I Min samling bare som stille tekst i listevisningen, ikke i rutenettet. Matcher på Discogs-master, ellers artist og tittel. | `Listemerker` i `ListeVisning.swift` |
+| Merker | På funn i jakten og på detaljsiden. I rutenettet i Min samling som små runde lapper øverst til høyre på omslaget (rust: RS 500 med plassnummer, svart: 1001, blå: NAK), og som stille tekst i listevisningen. Matcher på Discogs-master, ellers artist og tittel. | `Listemerker` i `ListeVisning.swift` |
 | Oversikt | «Du har x av 500», med Har, Mangler og Alle. | `ListeOversiktVisning` |
 | Fremdriftskort | Øverst i Min samling: listenavn, «x / 500» og en fremdriftslinje. Trykk åpner oversikten. | `Listefremdrift` i `SamlingVisning.swift` |
 | Norske albumklassikere | Albumene fra serien Norske albumklassikere. Serien er bare kilden: listen gjelder albumet, så original-LP, gammel CD og nyutgivelsen teller likt. Samlealbum er holdt utenfor. Filter «Norske klassikere». | `liste-norske-klassikere.json`, `tools/undersok_nak.py`, `tools/lag_nak_liste.py`, workflowene «nak» og «nak-liste» |
@@ -188,3 +188,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-06 | Nettsiden: WordPress-tillegget «Olavesen anmeldelser» og «Send til nettsiden» i appen (utkast via REST-API og applikasjonspassord). |
 | 2026-12-07 | Min samling sorteres alfabetisk etter artist som standard, med bokstavoverskrifter og bokstavregister. |
 | 2026-12-07 | Listemerkene er fjernet fra rutenettet i Min samling og vises som stille tekst i listevisningen. Detaljsiden og filtrene viser fortsatt listene. |
+| 2026-12-07 | Listelapper: runde «prislapper» på omslaget i rutenettet, én per liste. |

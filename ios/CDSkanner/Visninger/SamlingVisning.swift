@@ -552,6 +552,12 @@ struct PlateRute: View {
                             .accessibilityLabel("Terningkast \(terning)")
                     }
                 }
+                .overlay(alignment: .topTrailing) {
+                    if !lister.isEmpty {
+                        Listelapper(treff: lister)
+                            .padding(4)
+                    }
+                }
             Text(artistForst ? plate.artist : albumnavn)
                 .font(.caption.weight(.semibold))
                 .lineLimit(1)
@@ -610,6 +616,56 @@ struct PlateRad: View {
                     .foregroundStyle(Color.aksent)
                     .accessibilityLabel("Terningkast \(terning)")
             }
+        }
+    }
+}
+
+/// Runde lapper øverst til høyre på omslaget, som prislappene i bruktbutikken.
+/// Én per liste, litt skjeve og lagt delvis over hverandre.
+struct Listelapper: View {
+    let treff: [Albumlister.Treff]
+
+    private static let skjevhet: [Double] = [-8, 6, -3]
+
+    var body: some View {
+        HStack(spacing: -7) {
+            // Første liste lengst til høyre og øverst, de neste stikker ut til venstre bak den.
+            ForEach(Array(treff.prefix(3).enumerated().reversed()), id: \.element.id) { i, t in
+                lapp(t)
+                    .rotationEffect(.degrees(Self.skjevhet[i]))
+                    .offset(y: CGFloat(i) * 4)
+                    .zIndex(Double(-i))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(treff.map { t in t.nr.map { "Nummer \($0) på \(t.navn)" } ?? "På \(t.navn)" }.joined(separator: ", "))
+    }
+
+    private func lapp(_ t: Albumlister.Treff) -> some View {
+        let stor = t.listeId == "rs500" ? "500" : t.listeId == "norske-klassikere" ? "NAK" : t.kort
+        return VStack(spacing: -1) {
+            Text(stor)
+                .font(.system(size: stor.count > 3 ? 7.5 : 9.5, weight: .heavy))
+                .tracking(-0.2)
+            if let nr = t.nr {
+                Text("#\(nr)")
+                    .font(.system(size: 6, weight: .semibold))
+            }
+        }
+        .minimumScaleFactor(0.7)
+        .lineLimit(1)
+        .foregroundStyle(.white)
+        .frame(width: 25, height: 25)
+        .background(Self.farge(t.listeId), in: Circle())
+        .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5))
+        .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+    }
+
+    static func farge(_ listeId: String) -> Color {
+        switch listeId {
+        case "rs500": return Color(red: 0.78, green: 0.25, blue: 0.10)
+        case "norske-klassikere": return Color(red: 0.11, green: 0.25, blue: 0.55)
+        default: return Color(red: 0.10, green: 0.10, blue: 0.10)
         }
     }
 }
