@@ -10,7 +10,8 @@ struct SamlingVisning: View {
 
     @State private var sok = ""
     @State private var filter: Samlingsfilter = .alle
-    @AppStorage("samlingSortering") private var sortering: Samlingssortering = .sistLagtTil
+    // Ny nøkkel, så alle starter alfabetisk etter artist.
+    @AppStorage("samlingSortering2") private var sortering: Samlingssortering = .artist
     @AppStorage("samlingSomRutenett") private var somRutenett = true
 
     @State private var visStrekkode = false
@@ -40,15 +41,56 @@ struct SamlingVisning: View {
         case .sistLagtTil:
             return filtrert.sorted { $0.lagtTil > $1.lagtTil }
         case .artist:
-            return filtrert.sorted {
-                let a = $0.artist.localizedCaseInsensitiveCompare($1.artist)
-                return a == .orderedSame ? ($0.aar ?? "") < ($1.aar ?? "") : a == .orderedAscending
-            }
+            return filtrert
+                .map { (plate: $0, navn: Alfabet.sortnavn($0.artist), tittel: Alfabet.sortnavn($0.album, utenThe: false)) }
+                .sorted { a, b in
+                    let r = Alfabet.sammenlign(a.navn, b.navn)
+                    if r != .orderedSame { return r == .orderedAscending }
+                    // Samme artist: eldste plate først, slik de står i hylla.
+                    let aa = a.plate.aar ?? "9999", ab = b.plate.aar ?? "9999"
+                    if aa != ab { return aa < ab }
+                    return Alfabet.sammenlign(a.tittel, b.tittel) == .orderedAscending
+                }
+                .map(\.plate)
         case .album:
-            return filtrert.sorted { $0.album.localizedCaseInsensitiveCompare($1.album) == .orderedAscending }
+            return filtrert
+                .map { (plate: $0, tittel: Alfabet.sortnavn($0.album, utenThe: false), navn: Alfabet.sortnavn($0.artist)) }
+                .sorted { a, b in
+                    let r = Alfabet.sammenlign(a.tittel, b.tittel)
+                    if r != .orderedSame { return r == .orderedAscending }
+                    return Alfabet.sammenlign(a.navn, b.navn) == .orderedAscending
+                }
+                .map(\.plate)
         case .terning:
             return filtrert.sorted { (vurderinger.terning(for: $0) ?? 0) > (vurderinger.terning(for: $1) ?? 0) }
         }
+    }
+
+    /// Platene delt i bolker med overskrift: én per bokstav, eller én per terningkast.
+    /// «Sist lagt til» har bare én bolk uten overskrift.
+    private func seksjoner(_ plater: [Samlingsplate]) -> [Samlingsseksjon] {
+        let nokkel: (Samlingsplate) -> String
+        switch sortering {
+        case .sistLagtTil:
+            return [Samlingsseksjon(id: "alle", tittel: nil, plater: plater)]
+        case .artist:
+            nokkel = { Alfabet.bokstav(for: Alfabet.sortnavn($0.artist)) }
+        case .album:
+            nokkel = { Alfabet.bokstav(for: Alfabet.sortnavn($0.album, utenThe: false)) }
+        case .terning:
+            nokkel = { plate in vurderinger.terning(for: plate).map { "\($0)" } ?? "–" }
+        }
+        var bolker: [Samlingsseksjon] = []
+        for plate in plater {
+            let id = nokkel(plate)
+            if bolker.last?.id == id {
+                bolker[bolker.count - 1].plater.append(plate)
+            } else {
+                let tittel = sortering == .terning ? (id == "–" ? "Uten terning" : "Terningkast \(id)") : id
+                bolker.append(Samlingsseksjon(id: id, tittel: tittel, plater: [plate]))
+            }
+        }
+        return bolker
     }
 
     private var antallMedTerning: Int {
@@ -114,97 +156,139 @@ struct SamlingVisning: View {
         }
     }
 
-    private var innhold: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(oppsummering)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+    /// Bokstavregisteret langs høyre kant, som i Kontakter. Bare ved alfabetisk sortering.
+    private var visRegister: Bool {
+        (sortering == .artist || sortering == .album) && samling.antall >= 20
+    }
 
-                if !albumlister.lister.isEmpty {
-                    HStack(spacing: 10) {
-                        ForEach(albumlister.lister) { liste in
-                            NavigationLink {
-                                ListeOversiktVisning(liste: liste)
-                            } label: {
-                                Listefremdrift(liste: liste,
-                                               eide: albumlister.eide(liste, i: samling.plater).count)
-                            }
-                            .buttonStyle(.plain)
-                        }
+    @ViewBuilder
+    private func bolkInnhold(_ plater: [Samlingsplate]) -> some View {
+        let artistForst = sortering == .artist
+        if somRutenett {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
+                ForEach(plater) { plate in
+                    NavigationLink(value: plate.id) {
+                        PlateRute(plate: plate, terning: vurderinger.terning(for: plate),
+                                  lister: albumlister.treff(for: plate), artistForst: artistForst)
                     }
-                    .padding(.bottom, 4)
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(Samlingsfilter.allCases) { valg in
-                            Button {
-                                filter = valg
-                            } label: {
-                                Text(valg.navn)
-                                    .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 7)
-                                    .foregroundStyle(filter == valg ? Color.white : Color.primary)
-                                    .background(filter == valg ? Color.aksent : Color(.secondarySystemBackground),
-                                                in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(filter == valg ? .isSelected : [])
-                        }
-                    }
-                }
-
-                HStack {
-                    Menu {
-                        Picker("Sorter", selection: $sortering) {
-                            ForEach(Samlingssortering.allCases) { valg in
-                                Text(valg.navn).tag(valg)
-                            }
-                        }
-                    } label: {
-                        Label(sortering.navn, systemImage: "arrow.up.arrow.down")
-                            .font(.subheadline)
-                    }
-                    Spacer()
-                    Picker("Visning", selection: $somRutenett) {
-                        Image(systemName: "square.grid.3x3").tag(true).accessibilityLabel("Rutenett")
-                        Image(systemName: "list.bullet").tag(false).accessibilityLabel("Liste")
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 100)
-                }
-
-                let plater = utvalg
-                if plater.isEmpty {
-                    ContentUnavailableView.search(text: sok)
-                        .padding(.top, 30)
-                } else if somRutenett {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
-                        ForEach(plater) { plate in
-                            NavigationLink(value: plate.id) {
-                                PlateRute(plate: plate, terning: vurderinger.terning(for: plate), lister: albumlister.treff(for: plate))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(plater) { plate in
-                            NavigationLink(value: plate.id) {
-                                PlateRad(plate: plate, terning: vurderinger.terning(for: plate), lister: albumlister.treff(for: plate))
-                                    .padding(.vertical, 8)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            Divider()
-                        }
-                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom)
+            .padding(.bottom, 16)
+        } else {
+            ForEach(plater) { plate in
+                NavigationLink(value: plate.id) {
+                    PlateRad(plate: plate, terning: vurderinger.terning(for: plate),
+                             lister: albumlister.treff(for: plate), artistForst: artistForst)
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Divider()
+            }
+        }
+    }
+
+    private var innhold: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(oppsummering)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    if !albumlister.lister.isEmpty {
+                        HStack(spacing: 10) {
+                            ForEach(albumlister.lister) { liste in
+                                NavigationLink {
+                                    ListeOversiktVisning(liste: liste)
+                                } label: {
+                                    Listefremdrift(liste: liste,
+                                                   eide: albumlister.eide(liste, i: samling.plater).count)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.bottom, 4)
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(Samlingsfilter.allCases) { valg in
+                                Button {
+                                    filter = valg
+                                } label: {
+                                    Text(valg.navn)
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .foregroundStyle(filter == valg ? Color.white : Color.primary)
+                                        .background(filter == valg ? Color.aksent : Color(.secondarySystemBackground),
+                                                    in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(filter == valg ? .isSelected : [])
+                            }
+                        }
+                    }
+
+                    HStack {
+                        Menu {
+                            Picker("Sorter", selection: $sortering) {
+                                ForEach(Samlingssortering.allCases) { valg in
+                                    Text(valg.navn).tag(valg)
+                                }
+                            }
+                        } label: {
+                            Label(sortering.navn, systemImage: "arrow.up.arrow.down")
+                                .font(.subheadline)
+                        }
+                        Spacer()
+                        Picker("Visning", selection: $somRutenett) {
+                            Image(systemName: "square.grid.3x3").tag(true).accessibilityLabel("Rutenett")
+                            Image(systemName: "list.bullet").tag(false).accessibilityLabel("Liste")
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 100)
+                    }
+
+                    let plater = utvalg
+                    if plater.isEmpty {
+                        ContentUnavailableView.search(text: sok)
+                            .padding(.top, 30)
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                            ForEach(seksjoner(plater)) { bolk in
+                                Section {
+                                    bolkInnhold(bolk.plater)
+                                } header: {
+                                    if let tittel = bolk.tittel {
+                                        Text(tittel)
+                                            .font(.headline)
+                                            .foregroundStyle(Color.aksent)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(.vertical, 6)
+                                            .background(Color(.systemBackground))
+                                            .accessibilityAddTraits(.isHeader)
+                                    }
+                                }
+                                .id(bolk.id)
+                            }
+                        }
+                    }
+                }
+                .padding(.leading)
+                .padding(.trailing, visRegister ? 26 : 16)
+                .padding(.bottom)
+            }
+            .overlay(alignment: .trailing) {
+                if visRegister {
+                    Alfabetregister(bokstaver: seksjoner(utvalg).map(\.id)) { bokstav in
+                        proxy.scrollTo(bokstav, anchor: .top)
+                    }
+                    .padding(.trailing, 2)
+                }
+            }
         }
         .searchable(text: $sok, prompt: "Søk i samlingen")
     }
@@ -263,7 +347,7 @@ enum Samlingsfilter: String, CaseIterable, Identifiable {
 }
 
 enum Samlingssortering: String, CaseIterable, Identifiable {
-    case sistLagtTil, artist, album, terning
+    case artist, album, sistLagtTil, terning
     var id: String { rawValue }
     var navn: String {
         switch self {
@@ -271,6 +355,57 @@ enum Samlingssortering: String, CaseIterable, Identifiable {
         case .artist: return "Artist"
         case .album: return "Album"
         case .terning: return "Terningkast"
+        }
+    }
+}
+
+struct Samlingsseksjon: Identifiable {
+    let id: String
+    let tittel: String?
+    var plater: [Samlingsplate]
+}
+
+/// Bokstavene langs høyre kant. Trykk eller dra fingeren for å hoppe.
+private struct Alfabetregister: View {
+    let bokstaver: [String]
+    let hopp: (String) -> Void
+    @State private var aktiv: String?
+
+    private let hoyde: CGFloat = 15
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(bokstaver, id: \.self) { bokstav in
+                Text(bokstav)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(aktiv == bokstav ? Color.primary : Color.aksent)
+                    .frame(width: 20, height: hoyde)
+            }
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { verdi in
+                    guard !bokstaver.isEmpty else { return }
+                    let i = min(max(Int((verdi.location.y - 4) / hoyde), 0), bokstaver.count - 1)
+                    if bokstaver[i] != aktiv {
+                        aktiv = bokstaver[i]
+                        hopp(bokstaver[i])
+                    }
+                }
+                .onEnded { _ in aktiv = nil }
+        )
+        .sensoryFeedback(.selection, trigger: aktiv) { _, ny in ny != nil }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Bokstavregister")
+        .accessibilityValue(aktiv ?? "")
+        .accessibilityAdjustableAction { retning in
+            let i = aktiv.flatMap { bokstaver.firstIndex(of: $0) } ?? -1
+            let ny = retning == .increment ? i + 1 : i - 1
+            guard bokstaver.indices.contains(ny) else { return }
+            aktiv = bokstaver[ny]
+            hopp(bokstaver[ny])
         }
     }
 }
@@ -390,6 +525,10 @@ struct PlateRute: View {
     let plate: Samlingsplate
     var terning: Int?
     var lister: [Albumlister.Treff] = []
+    /// Ved sortering på artist står artisten øverst, så rekkefølgen er lett å følge.
+    var artistForst = false
+
+    private var albumnavn: String { plate.album.isEmpty ? "Ukjent album" : plate.album }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -413,10 +552,10 @@ struct PlateRute: View {
                             .accessibilityLabel("Terningkast \(terning)")
                     }
                 }
-            Text(plate.album.isEmpty ? "Ukjent album" : plate.album)
+            Text(artistForst ? plate.artist : albumnavn)
                 .font(.caption.weight(.semibold))
                 .lineLimit(1)
-            Text(plate.artist)
+            Text(artistForst ? albumnavn : plate.artist)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -431,16 +570,20 @@ struct PlateRad: View {
     let plate: Samlingsplate
     var terning: Int?
     var lister: [Albumlister.Treff] = []
+    /// Ved sortering på artist står artisten øverst, så rekkefølgen er lett å følge.
+    var artistForst = false
+
+    private var albumnavn: String { plate.album.isEmpty ? "Ukjent album" : plate.album }
 
     var body: some View {
         HStack(spacing: 12) {
             PlateOmslag(plate: plate, hjorne: 6)
                 .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(plate.album.isEmpty ? "Ukjent album" : plate.album)
+                Text(artistForst ? plate.artist : albumnavn)
                     .font(.headline)
                     .lineLimit(1)
-                Text(plate.artist)
+                Text(artistForst ? albumnavn : plate.artist)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
