@@ -422,15 +422,14 @@ private struct TomSamling: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                Image("Jeger")
+                Image("Logo")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 120, height: 120)
-                    .clipShape(RoundedRectangle(cornerRadius: 28))
+                    .frame(width: 140, height: 140)
                     .accessibilityHidden(true)
                 Text("Hylla er tom, foreløpig")
                     .font(.title2.weight(.bold))
-                Text("Legg inn platene du eier, så vet jegeren hva du har fra før når du står i butikken.")
+                Text("Legg inn platene du eier, så vet Skivejeger hva du har fra før når du står i butikken.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
 

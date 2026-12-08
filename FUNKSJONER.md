@@ -191,3 +191,4 @@ Alt ligger i Application Support og kommer med i iCloud-sikkerhetskopien. Det sy
 | 2026-12-07 | Listelapper: runde «prislapper» på omslaget i rutenettet, én per liste. |
 | 2026-12-07 | Nytt app-ikon: vinylplate med stor S på etiketten og en gull dartpil i rillene. |
 | 2026-12-08 | Bildemodellens svar tolkes romsligere (andre feltnavn, innpakket svar, enkeltplater som ikke kan leses hoppes over). Finner modellen ingen rygger, beholdes bildet som «Feilet» med modellens svar, så det kan prøves på nytt. |
+| 2026-12-08 | Logoen (vinylplata med S og gull dartpil) brukes også inne i appen: øverst til venstre i Jakt, på tom Jakt-skjerm og på tom samling. Jegeren er fjernet. |

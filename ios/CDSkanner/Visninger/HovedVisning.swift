@@ -130,6 +130,13 @@ struct HovedVisning: View {
                 FunnDetaljVisning(id: id)
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Image("Logo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 34, height: 34)
+                        .accessibilityLabel("Skivejeger")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         ShareLink(item: skanner.delbarTekst) {
@@ -428,6 +435,13 @@ struct FunnRad: View {
 private struct Tomtilstand: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Image("Logo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 96, height: 96)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
             Label("Ta bilde av ryggene", systemImage: "camera.viewfinder")
                 .font(.headline)
             Text("Hylle, kasse eller bunke spiller ingen rolle, så lenge ryggene er synlige. Ta gjerne flere bilder fra litt ulike vinkler. Da blir gjenskinn mindre et problem, og funnene slås sammen automatisk. Et bilde av ett omslag fungerer også. Tar du bilde av baksiden, finner strekkoden nøyaktig riktig utgave.")
