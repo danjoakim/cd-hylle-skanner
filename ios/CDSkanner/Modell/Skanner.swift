@@ -97,6 +97,13 @@ final class Skanner {
                 let klient = try innstillinger.lagBildeklient()
                 let instruks = Skanneprompt.instruks(for: innstillinger.formatvalg)
                 let svar = try await klient.analyser(jpeg: data, instruks: instruks)
+                if svar.serTomtUt {
+                    // Behold bildet, så det kan prøves på nytt, og vis hva modellen faktisk svarte.
+                    let utdrag = svar.raatekst.isEmpty ? "(tomt svar)" : svar.raatekst
+                    oppdaterBilde(id) { $0.tilstand = .feilet("Modellen fant ingen rygger. Svaret var: \(utdrag)") }
+                    lagre()
+                    continue
+                }
                 bildedata[id] = nil
                 slaSammen(svar.plater)
                 let lest = svar.plater.count

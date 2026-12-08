@@ -79,6 +79,7 @@ struct ModellPlate: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case artist, album, format, katalognummer, sikkerhet, merknad
+        case tittel, title, band
     }
 
     init(artist: String, album: String, format: String = "", katalognummer: String = "", sikkerhet: String, merknad: String) {
@@ -92,8 +93,12 @@ struct ModellPlate: Decodable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        artist = ((try? c.decode(String.self, forKey: .artist)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        album = ((try? c.decode(String.self, forKey: .album)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // Godta også navn modellen av og til bruker i stedet for «artist» og «album».
+        let lestArtist = (try? c.decode(String.self, forKey: .artist)) ?? (try? c.decode(String.self, forKey: .band)) ?? ""
+        let lestAlbum = (try? c.decode(String.self, forKey: .album)) ?? (try? c.decode(String.self, forKey: .tittel))
+            ?? (try? c.decode(String.self, forKey: .title)) ?? ""
+        artist = lestArtist.trimmingCharacters(in: .whitespacesAndNewlines)
+        album = lestAlbum.trimmingCharacters(in: .whitespacesAndNewlines)
         let lestFormat = ((try? c.decode(String.self, forKey: .format)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         format = lestFormat.lowercased() == "ukjent" ? "" : lestFormat
         katalognummer = ((try? c.decode(String.self, forKey: .katalognummer)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -103,16 +108,32 @@ struct ModellPlate: Decodable {
 }
 
 /// Hele svaret for ett bilde.
+/// Tolkes romslig: modellene bytter av og til navn på feltene eller pakker svaret inn i et ekstra objekt.
 struct ModellSvar: Decodable {
     var ryggerSett: Int?
     var uleselige: Int?
     var plater: [ModellPlate]
+    /// Råteksten fra modellen, til feilmeldinger når svaret ser tomt ut.
+    var raatekst: String = ""
 
-    enum CodingKeys: String, CodingKey {
-        case ryggerSett = "rygger_sett"
-        case uleselige
-        case plater
+    private struct Nokkel: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init(_ s: String) { stringValue = s }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
     }
+
+    /// Hopper over plater som ikke lar seg lese, i stedet for å forkaste hele lista.
+    private struct Romslig: Decodable {
+        let plate: ModellPlate?
+        init(from decoder: Decoder) throws { plate = try? ModellPlate(from: decoder) }
+    }
+
+    private static let ryggernavn = ["rygger_sett", "ryggerSett", "antall_rygger", "rygger", "spines_seen", "spines"]
+    private static let uleseligenavn = ["uleselige", "uleselig", "unreadable"]
+    private static let platenavn = ["plater", "plates", "albums", "album", "records", "funn"]
+    private static let innpakning = ["resultat", "result", "svar", "data", "response"]
 
     init(ryggerSett: Int?, uleselige: Int?, plater: [ModellPlate]) {
         self.ryggerSett = ryggerSett
@@ -121,11 +142,33 @@ struct ModellSvar: Decodable {
     }
 
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        ryggerSett = try? c.decode(Int.self, forKey: .ryggerSett)
-        uleselige = try? c.decode(Int.self, forKey: .uleselige)
-        plater = (try? c.decode([ModellPlate].self, forKey: .plater)) ?? []
+        var c = try decoder.container(keyedBy: Nokkel.self)
+        // Svaret pakket inn i {"resultat": {...}}?
+        if !Self.platenavn.contains(where: { c.contains(Nokkel($0)) }),
+           let navn = Self.innpakning.first(where: { c.contains(Nokkel($0)) }),
+           let indre = try? c.nestedContainer(keyedBy: Nokkel.self, forKey: Nokkel(navn)) {
+            c = indre
+        }
+        func tall(_ navn: [String]) -> Int? {
+            for n in navn {
+                if let v = try? c.decode(Int.self, forKey: Nokkel(n)) { return v }
+                if let t = try? c.decode(String.self, forKey: Nokkel(n)), let v = Int(t) { return v }
+            }
+            return nil
+        }
+        ryggerSett = tall(Self.ryggernavn)
+        uleselige = tall(Self.uleseligenavn)
+        plater = []
+        for n in Self.platenavn {
+            if let liste = try? c.decode([Romslig].self, forKey: Nokkel(n)) {
+                plater = liste.compactMap(\.plate).filter { !$0.artist.isEmpty || !$0.album.isEmpty }
+                break
+            }
+        }
     }
+
+    /// Ingen rygger og ingen plater: enten et tomt bilde eller et svar vi ikke forsto.
+    var serTomtUt: Bool { plater.isEmpty && (ryggerSett ?? 0) == 0 && (uleselige ?? 0) == 0 }
 }
 
 // MARK: - Discogs

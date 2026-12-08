@@ -59,15 +59,25 @@ enum JSONTolker {
 
         let utdrag = String(tekst[start...slutt])
         let data = Data(utdrag.utf8)
+        var svar: ModellSvar
         do {
             if utdrag.hasPrefix("[") {
-                let plater = try JSONDecoder().decode([ModellPlate].self, from: data)
-                return ModellSvar(ryggerSett: nil, uleselige: nil, plater: plater)
+                // Enten en liste med plater, eller hele svaret pakket i en liste.
+                if let hele = try? JSONDecoder().decode([ModellSvar].self, from: data),
+                   let forste = hele.first, !forste.serTomtUt {
+                    svar = forste
+                } else {
+                    let plater = try JSONDecoder().decode([ModellPlate].self, from: data)
+                    svar = ModellSvar(ryggerSett: nil, uleselige: nil, plater: plater)
+                }
+            } else {
+                svar = try JSONDecoder().decode(ModellSvar.self, from: data)
             }
-            return try JSONDecoder().decode(ModellSvar.self, from: data)
         } catch {
             throw AnalyseFeil.ugyldigJSON(String(utdrag.prefix(200)))
         }
+        svar.raatekst = String(utdrag.prefix(300))
+        return svar
     }
 }
 
