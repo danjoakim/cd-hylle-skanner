@@ -26,6 +26,9 @@ struct StrekkodeVisning: View {
     @State private var samlingsbeskjed: (tekst: String, erVarsel: Bool)?
     /// For når du kommer hjem og vil bippe nye plater rett inn i samlingen.
     @AppStorage("leggRettISamling") private var leggRettISamling = false
+    /// Funn som ble bippet rett inn i samlingen i denne runden. De hører ikke hjemme i jakten,
+    /// og fjernes derfra når skanneren lukkes.
+    @State private var bippetTilSamlingen: Set<UUID> = []
 
     private var stottes: Bool {
         DataScannerViewController.isSupported && DataScannerViewController.isAvailable
@@ -76,6 +79,10 @@ struct StrekkodeVisning: View {
             .padding()
         }
         .animation(.snappy, value: sisteStatus)
+        .onDisappear {
+            for id in bippetTilSamlingen { skanner.fjern(id) }
+            bippetTilSamlingen = []
+        }
         // Resultatkortet viser et funn i jakten, ikke en plate i samlingen.
         .sheet(item: Binding(get: { velgUtgaveFor.map(Plateid.init) }, set: { velgUtgaveFor = $0?.id }),
                onDismiss: {
@@ -127,8 +134,13 @@ struct StrekkodeVisning: View {
                 }
                 return
             }
+            let fraFor = Set(skanner.funn.map(\.id))
             let status = await skanner.slaOppSkannetKode(kode)
             let beskjed = await sjekkSamlingen(status)
+            // Bippet rett i samlingen: et nytt funn skal ikke bli liggende i jakten.
+            if leggRettISamling, case .funnet(let id) = status, !fraFor.contains(id) {
+                bippetTilSamlingen.insert(id)
+            }
             if case .funnet = status {
                 if beskjed?.erVarsel == true { Bipper.delt.advarsel() }
             } else {
