@@ -131,13 +131,27 @@ struct GeminiKlient: Bildeklient {
         ]
         let deler: [[String: Any]] = [["text": instruks], bildedel]
         let melding: [String: Any] = ["role": "user", "parts": deler]
-        let oppsett: [String: Any] = ["temperature": 0.1, "responseMimeType": "application/json"]
-        let kropp: [String: Any] = [
-            "contents": [melding],
-            "generationConfig": oppsett,
-        ]
+        // Gemini 3 og nyere: lav tenkning gir mye raskere svar, og Google fraråder temperatur under 1
+        // for disse modellene. Eldre modeller beholder lav temperatur.
+        let erGemini3 = navn.hasPrefix("gemini-3")
+        var oppsett: [String: Any] = ["responseMimeType": "application/json"]
+        if erGemini3 {
+            oppsett["thinkingConfig"] = ["thinkingLevel": "low"]
+        } else {
+            oppsett["temperature"] = 0.1
+        }
+        func kropp(_ oppsett: [String: Any]) -> [String: Any] {
+            ["contents": [melding], "generationConfig": oppsett]
+        }
 
-        let data = try await HTTP.postJSON(url, kropp: kropp, headere: ["x-goog-api-key": nokkel])
+        let data: Data
+        do {
+            data = try await HTTP.postJSON(url, kropp: kropp(oppsett), headere: ["x-goog-api-key": nokkel])
+        } catch AnalyseFeil.http(400, let melding) where erGemini3 && melding.lowercased().contains("think") {
+            // Modellen godtar ikke tenkenivået: prøv igjen uten.
+            oppsett["thinkingConfig"] = nil
+            data = try await HTTP.postJSON(url, kropp: kropp(oppsett), headere: ["x-goog-api-key": nokkel])
+        }
         let svar = try JSONDecoder().decode(GeminiSvar.self, from: data)
         let svardeler = svar.candidates?.first?.content?.parts ?? []
         let tekst = svardeler.filter { $0.thought != true }.compactMap(\.text).joined()

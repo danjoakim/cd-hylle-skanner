@@ -17,14 +17,17 @@ struct Strekkodetreff {
     let antallUtgaver: Int
 }
 
-/// Discogs-oppslag. Discogs tillater 60 autentiserte kall i minuttet,
-/// så klienten venter litt over ett sekund mellom hvert kall.
+/// Discogs-oppslag. Discogs tillater 60 autentiserte kall over et glidende minutt.
+/// Klienten følger telleren Discogs sender med, og går ned til ett kall i sekundet nær grensen.
 actor DiscogsKlient {
     private let token: String
     private let valuta: String
     /// Når neste kall tidligst kan gå. Settes før ventingen, så samtidige kall får hver sin plass i køen.
     private var nesteLedige = Date.distantPast
-    private let minsteIntervall: TimeInterval = 1.1
+    /// Discogs måler 60 kall over et glidende minutt, og sier i hvert svar hvor mange som er igjen.
+    /// Er det god margin, går kallene tett; nærmer vi oss grensen, ett i sekundet.
+    private var gjenstaende = 0
+    private var minsteIntervall: TimeInterval { gjenstaende > 8 ? 0.2 : 1.1 }
 
     init(token: String, valuta: String) {
         self.token = token
@@ -351,10 +354,15 @@ actor DiscogsKlient {
         foresporsel.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, svar) = try await URLSession.shared.data(for: foresporsel)
-        let kode = (svar as? HTTPURLResponse)?.statusCode ?? 0
+        let http = svar as? HTTPURLResponse
+        let kode = http?.statusCode ?? 0
+        if let igjen = http?.value(forHTTPHeaderField: "X-Discogs-Ratelimit-Remaining").flatMap(Int.init) {
+            gjenstaende = igjen
+        }
 
-        if kode == 429 && forsok < 2 {
-            try await Task.sleep(nanoseconds: 5_000_000_000)
+        if kode == 429 && forsok < 3 {
+            gjenstaende = 0
+            try await Task.sleep(nanoseconds: 8_000_000_000)
             return try await hent(sti, sporring, metode: metode, forsok: forsok + 1)
         }
         guard (200..<300).contains(kode) else {
