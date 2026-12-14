@@ -57,6 +57,38 @@ struct HovedVisning: View {
         }
     }
 
+    /// Funn fra ønskelisten står øverst, for seg.
+    private var onskeFunn: [Funn] { sorterteFunn.filter(erOnsket) }
+    private var vanligeFunn: [Funn] { sorterteFunn.filter { !erOnsket($0) } }
+    private var onskeIder: Set<UUID> { Set(onskeFunn.map(\.id)) }
+    /// Ønskefunn det allerede er plinget for.
+    @State private var plinget: Set<UUID>?
+
+    private func funnlenke(_ funn: Funn) -> some View {
+        NavigationLink(value: funn.id) {
+            FunnRad(funn: funn, erOnsket: erOnsket(funn), visFormat: visFormat,
+                    eier: samling.eierstatus(for: funn), terning: vurderinger.terning(for: funn),
+                    lister: albumlister.treff(for: funn))
+        }
+        .swipeActions {
+            Button("Fjern", role: .destructive) {
+                skanner.fjern(funn.id)
+            }
+        }
+    }
+
+    /// Ett pling per nytt ønskefunn. Funnene som lå der da appen startet, plinger ikke.
+    private func plingForNye(_ ider: Set<UUID>) {
+        guard let tidligere = plinget else {
+            plinget = ider
+            return
+        }
+        for _ in ider.subtracting(tidligere) {
+            Bipper.delt.pling(medLyd: innstillinger.bippelyd)
+        }
+        plinget = tidligere.union(ider)
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -101,19 +133,19 @@ struct HovedVisning: View {
                         }
                     }
                 } else {
-                    Section {
-                        ForEach(sorterteFunn) { funn in
-                            NavigationLink(value: funn.id) {
-                                FunnRad(funn: funn, erOnsket: erOnsket(funn), visFormat: visFormat,
-                                        eier: samling.eierstatus(for: funn), terning: vurderinger.terning(for: funn),
-                                        lister: albumlister.treff(for: funn))
-                            }
-                            .swipeActions {
-                                Button("Fjern", role: .destructive) {
-                                    skanner.fjern(funn.id)
-                                }
-                            }
+                    if !onskeFunn.isEmpty {
+                        Section {
+                            ForEach(onskeFunn) { funn in funnlenke(funn) }
+                        } header: {
+                            Label(onskeFunn.count == 1 ? "Fra ønskelisten!" : "Fra ønskelisten! (\(onskeFunn.count))",
+                                  systemImage: "star.fill")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(Color.aksent)
+                                .textCase(nil)
                         }
+                    }
+                    Section {
+                        ForEach(vanligeFunn) { funn in funnlenke(funn) }
                     } header: {
                         HStack {
                             Text("Funnet (\(skanner.funn.count))")
@@ -125,6 +157,9 @@ struct HovedVisning: View {
                     }
                 }
             }
+            .animation(.snappy, value: onskeIder)
+            .onAppear { plingForNye(onskeIder) }
+            .onChange(of: onskeIder) { _, ny in plingForNye(ny) }
             .navigationTitle("Skivejeger")
             .navigationDestination(for: UUID.self) { id in
                 FunnDetaljVisning(id: id)
